@@ -1,0 +1,102 @@
+/**
+ * ARC-04 / CC-06 Independent verification agent
+ */
+import type { DraftBlock, Confidence } from "@/lib/types";
+import type { RetrievalHit } from "./retrieval";
+import { store } from "@/lib/store/memory-store";
+
+export interface CriticFinding {
+  blockId: string;
+  severity: "pass" | "warn" | "fail";
+  message: string;
+}
+
+export interface CriticReport {
+  passed: boolean;
+  findings: CriticFinding[];
+  overallConfidence: Confidence;
+  modelVersion: string;
+}
+
+export function runCriticPass(
+  blocks: DraftBlock[],
+  retrieval: RetrievalHit[]
+): CriticReport {
+  const findings: CriticFinding[] = [];
+  const sourceIds = new Set(retrieval.map((r) => r.source.id));
+
+  for (const block of blocks) {
+    if (block.type === "heading") continue;
+
+    if (block.type === "flag" || block.confidence === "abstain") {
+      findings.push({
+        blockId: block.id,
+        severity: "warn",
+        message: "Abstention preserved — human ownership required",
+      });
+      continue;
+    }
+
+    if (block.type === "table") {
+      const hasDataset = block.provenance?.some((p) => p.datasetId);
+      findings.push({
+        blockId: block.id,
+        severity: hasDataset ? "pass" : "fail",
+        message: hasDataset
+          ? "Tabular content bound to validated dataset (CC-03)"
+          : "Table lacks dataset provenance — blocked",
+      });
+      continue;
+    }
+
+    if (block.isAi) {
+      const prov = block.provenance ?? [];
+      if (prov.length === 0) {
+        findings.push({
+          blockId: block.id,
+          severity: "fail",
+          message: "AI narrative has no provenance (CC-01 violation)",
+        });
+        continue;
+      }
+      const grounded = prov.every(
+        (p) => sourceIds.has(p.sourceId) || storeHasSource(p.sourceId)
+      );
+      if (
+        /24\s*month/i.test(block.content) &&
+        !/not fully supported|proposed|pending|would require|do not assert/i.test(
+          block.content
+        )
+      ) {
+        findings.push({
+          blockId: block.id,
+          severity: "fail",
+          message:
+            "Numeric shelf-life claim not supported by 18-mo data room snapshot",
+        });
+        continue;
+      }
+      findings.push({
+        blockId: block.id,
+        severity: grounded ? "pass" : "warn",
+        message: grounded
+          ? "Claims corroborated against retrieval set"
+          : "Partial source match — medium confidence",
+      });
+    }
+  }
+
+  const failed = findings.some((f) => f.severity === "fail");
+  const warned = findings.some((f) => f.severity === "warn");
+
+  return {
+    passed: !failed,
+    findings,
+    overallConfidence: failed ? "low" : warned ? "medium" : "high",
+    modelVersion: "critic@2026.07.4",
+  };
+}
+
+function storeHasSource(id: string): boolean {
+  return store.sources.some((s) => s.id === id);
+}

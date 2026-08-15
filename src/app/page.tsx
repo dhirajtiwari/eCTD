@@ -1,69 +1,289 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Clock,
+  Flag,
+  Loader2,
+  Radio,
+  TrendingUp,
+} from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { Card, CardHeader } from "@/components/ui/Card";
+import { ModuleBars, ReadinessMeter } from "@/components/ui/ReadinessMeter";
+import { Button } from "@/components/ui/Button";
+import { apiGet } from "@/lib/api-client";
+import type { Commitment, GuidelineChange, Program } from "@/lib/types";
+import { cn, formatDate } from "@/lib/utils";
+
+const statusPill: Record<string, string> = {
+  on_track: "bg-verified-soft text-verified border-verified/20",
+  at_risk: "bg-pending-soft text-pending border-pending/20",
+  blocked: "bg-flagged-soft text-flagged border-flagged/20",
+  submitted: "bg-ink/10 text-ink border-ink/10",
+};
+
+type Summary = {
+  activeCount: number;
+  blocked: number;
+  atRisk: number;
+  openGaps: number;
+  overdueCommitments: number;
+  programs: Program[];
+  commitments: Commitment[];
+  guidelineChanges: GuidelineChange[];
+};
+
+export default function PortfolioDashboard() {
+  const [data, setData] = useState<Summary | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiGet<Summary>("/api/programs?summary=1");
+      setData(res);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const programs = data?.programs ?? [];
+  const commitments = data?.commitments ?? [];
+  const guidelineChanges = data?.guidelineChanges ?? [];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <AppShell
+      title="Portfolio Dashboard"
+      subtitle="Checklist-derived readiness · regulatory intelligence · clocks"
+    >
+      <div className="mx-auto max-w-[1440px] space-y-5 p-5">
+        {loading && (
+          <div className="flex items-center gap-2 text-sm text-slate">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading portfolio…
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            {
+              label: "Active programs",
+              value: String(data?.activeCount ?? "—"),
+              hint: "Across FDA · EMA · HC · MHRA",
+              icon: TrendingUp,
+              tone: "text-accent",
+              bg: "bg-accent-soft",
+            },
+            {
+              label: "Blocked / at risk",
+              value: `${data?.blocked ?? 0} / ${data?.atRisk ?? 0}`,
+              hint: "Needs lead attention",
+              icon: AlertTriangle,
+              tone: "text-flagged",
+              bg: "bg-flagged-soft",
+            },
+            {
+              label: "Open checklist gaps",
+              value: String(data?.openGaps ?? "—"),
+              hint: "From Module 1 requirement sets",
+              icon: Flag,
+              tone: "text-pending",
+              bg: "bg-pending-soft",
+            },
+            {
+              label: "Overdue commitments",
+              value: String(data?.overdueCommitments ?? "—"),
+              hint: "PMR · PMC · IR · annual",
+              icon: Clock,
+              tone: "text-flagged",
+              bg: "bg-flagged-soft",
+            },
+          ].map((k) => (
+            <Card key={k.label} className="relative overflow-hidden">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-slate">
+                    {k.label}
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-semibold tracking-tight">
+                    {k.value}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-soft">{k.hint}</p>
+                </div>
+                <div className={cn("rounded-lg p-2", k.bg)}>
+                  <k.icon className={cn("h-4 w-4", k.tone)} />
+                </div>
+              </div>
+            </Card>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-semibold">Programs</h2>
+              <Button size="sm" variant="ghost" onClick={() => void load()}>
+                Refresh
+              </Button>
+            </div>
+            {programs.map((p) => (
+              <Card key={p.id} hover className="!p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/programs/${p.id}`}
+                        className="font-mono text-sm font-semibold text-accent hover:underline"
+                      >
+                        {p.code}
+                      </Link>
+                      <span
+                        className={cn(
+                          "rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize",
+                          statusPill[p.status]
+                        )}
+                      >
+                        {p.status.replace("_", " ")}
+                      </span>
+                      <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-slate">
+                        eCTD {p.ectdVersion}
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-soft">
+                        seq {p.sequence}
+                      </span>
+                    </div>
+                    <h3 className="mt-1 font-display text-base font-semibold">
+                      {p.name}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate">
+                      {p.molecule} · {p.indication} · {p.pathway}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {p.regions.map((r) => (
+                        <span
+                          key={r}
+                          className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-slate"
+                        >
+                          {r}
+                        </span>
+                      ))}
+                    </div>
+                    {p.blockers.length > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {p.blockers.map((b) => (
+                          <li
+                            key={b}
+                            className="flex items-start gap-1.5 text-[11px] text-flagged"
+                          >
+                            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                            {b}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Link href={`/programs/${p.id}`}>
+                        <Button size="sm" variant="secondary">
+                          Content plan
+                          <ArrowRight className="h-3 w-3" />
+                        </Button>
+                      </Link>
+                      <Link href={`/validation/${p.id}`}>
+                        <Button size="sm" variant="ghost">
+                          Validate
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                  <div className="w-36 shrink-0 space-y-2">
+                    <ReadinessMeter value={p.readiness} size="md" />
+                    <ModuleBars modules={p.moduleReadiness} />
+                    <p className="text-[10px] text-slate-soft">
+                      Due {formatDate(p.dueDate)} · {p.openReviews} reviews ·{" "}
+                      {p.gaps} gaps
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          <div className="space-y-3">
+            <Card>
+              <CardHeader
+                title="Regulatory intelligence"
+                subtitle="Portfolio impact (CC-19)"
+              />
+              <ul className="space-y-2">
+                {guidelineChanges.slice(0, 4).map((g) => (
+                  <li
+                    key={g.id}
+                    className="rounded-lg border border-line px-2.5 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Radio
+                        className={cn(
+                          "h-3 w-3",
+                          g.impact === "high" && "text-flagged",
+                          g.impact === "medium" && "text-pending",
+                          g.impact === "low" && "text-slate"
+                        )}
+                      />
+                      <span className="font-medium line-clamp-1">{g.title}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate line-clamp-2">
+                      {g.summary}
+                    </p>
+                    <p className="mt-1 font-mono text-[10px] text-slate-soft">
+                      {g.affectedPrograms.length} programs ·{" "}
+                      {formatDate(g.publishedAt)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/guidelines" className="mt-3 block">
+                <Button size="sm" variant="secondary" className="w-full">
+                  Open change feed
+                </Button>
+              </Link>
+            </Card>
+
+            <Card>
+              <CardHeader title="Upcoming clocks" subtitle="Commitments" />
+              <ul className="space-y-2">
+                {commitments.map((c) => (
+                  <li
+                    key={c.id}
+                    className="flex items-start justify-between gap-2 rounded-lg border border-line px-2.5 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-mono text-[10px] text-accent">
+                        {c.type}
+                      </span>
+                      <p className="font-medium">{c.title}</p>
+                    </div>
+                    <span
+                      className={cn(
+                        "shrink-0 font-mono text-[10px]",
+                        c.status === "overdue" ? "text-flagged" : "text-slate"
+                      )}
+                    >
+                      {formatDate(c.dueDate)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

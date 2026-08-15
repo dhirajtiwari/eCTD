@@ -1,0 +1,139 @@
+{
+  "base": "http://127.0.0.1:3000",
+  "shots": [
+    {
+      "id": "01-portfolio-dashboard",
+      "path": "/",
+      "title": "Portfolio Dashboard",
+      "notes": "KPI strip, program cards with readiness meters, intelligence rail, status pills",
+      "file": "01-portfolio-dashboard.png",
+      "relativePath": "ui-reference-screenshots/01-portfolio-dashboard.png",
+      "capturedAt": "2026-08-12T08:58:17.825Z",
+      "viewport": "1440x900@2x",
+      "url": "/"
+    },
+    {
+      "id": "02-content-plan",
+      "path": "/programs/prg-nx-401",
+      "title": "Content Plan / TOC",
+      "notes": "Program header, module TOC, status badges, lifecycle, deep links to drafting",
+      "file": "02-content-plan.png",
+      "relativePath": "ui-reference-screenshots/02-content-plan.png",
+      "capturedAt": "2026-08-12T08:58:19.396Z",
+      "viewport": "1440x900@2x",
+      "url": "/programs/prg-nx-401"
+    },
+    {
+      "id": "03-drafting-workspace",
+      "path": "/drafting/3.2.P.8?programId=prg-nx-401",
+      "title": "Drafting Workspace (flagship three-pane)",
+      "notes": "Source viewer | AI draft with provenance | agent rail + human gate",
+      "prep": "generate",
+      "file": "03-drafting-workspace.png",
+      "relativePath": "ui-reference-screenshots/03-drafting-workspace.png",
+      "capturedAt": "2026-08-12T08:58:21.009Z",
+      "viewport": "1440x900@2x",
+      "url": "/drafting/3.2.P.8?programId=prg-nx-401"
+    },
+    {
+      "id": "04-drafting-clinical",
+      "path": "/drafting/2.5?programId=prg-nx-401",
+      "title": "Drafting — Clinical Overview (summaries agent)",
+      "notes": "Abstention/flag pattern for cross-module conflict",
+      "prep": "generate",
+      "file": "04-drafting-clinical.png",
+      "relativePath": "ui-reference-screenshots/04-drafting-clinical.png",
+      "capturedAt": "2026-08-12T08:58:22.560Z",
+      "viewport": "1440x900@2x",
+      "url": "/drafting/2.5?programId=prg-nx-401"
+    },
+    {
+      "id": "05-review-queue",
+      "path": "/review",
+      "title": "Review Queue",
+      "notes": "Multi-tier table, KPIs, comments, escalation panel",
+      "file": "05-review-queue.png",
+      "relativePath": "ui-reference-screenshots/05-review-queue.png",
+      "capturedAt": "2026-08-12T08:58:24.130Z",
+      "viewport": "1440x900@2x",
+      "url": "/review"
+    },
+    {
+      "id": "06-validation-publishing",
+      "path": "/validation/prg-nx-401",
+      "title": "Validation & Publishing",
+      "notes": "Issue list, PDF checks, package preview, remediation actions",
+      "prep": "validate",
+      "file": "06-validation-publishing.png",
+      "relativePath": "ui-reference-screenshots/06-validation-publishing.png",
+      "capturedAt": "2026-08-12T08:58:25.702Z",
+      "viewport": "1440x900@2x",
+      "url": "/validation/prg-nx-401"
+    },
+    {
+      "id": "07-lifecycle-preview",
+      "path": "/lifecycle/prg-nx-401",
+      "title": "Lifecycle Cumulative Preview",
+      "notes": "As-agency-sees states, lifecycle ops, sequence archive",
+      "file": "07-lifecycle-preview.png",
+      "relativePath": "ui-reference-screenshots/07-lifecycle-preview.png",
+      "capturedAt": "2026-08-12T08:58:27.270Z",
+      "viewport": "1440x900@2x",
+      "url": "/lifecycle/prg-nx-401"
+    },
+    {
+      "id": "08-requirements",
+      "path": "/requirements",
+      "title": "Requirement Explorer",
+      "notes": "NL knowledge query + requirement units",
+      "file": "08-requirements.png",
+      "relativePath": "ui-reference-screenshots/08-requirements.png",
+      "capturedAt": "2026-08-12T08:58:28.822Z",
+      "viewport": "1440x900@2x",
+      "url": "/requirements"
+    },
+    {
+      "id": "09-guidelines",
+      "path": "/guidelines",
+      "title": "Guideline Change Feed",
+      "notes": "Authority filters, impact chips, notify owners",
+      "file": "09-guidelines.png",
+      "relativePath": "ui-reference-screenshots/09-guidelines.png",
+      "capturedAt": "2026-08-12T08:58:30.345Z",
+      "viewport": "1440x900@2x",
+      "url": "/guidelines"
+    },
+    {
+      "id": "10-audit",
+      "path": "/audit",
+      "title": "Audit Log / Evidence",
+      "notes": "Append-only stream, inspection pack export",
+      "file": "10-audit.png",
+      "relativePath": "ui-reference-screenshots/10-audit.png",
+      "capturedAt": "2026-08-12T08:58:31.924Z",
+      "viewport": "1440x900@2x",
+      "url": "/audit"
+    },
+    {
+      "id": "11-governance",
+      "path": "/governance",
+      "title": "Model Governance & CoU",
+      "notes": "CoU registry table, generation events, policy cards",
+      "file": "11-governance.png",
+      "relativePath": "ui-reference-screenshots/11-governance.png",
+      "capturedAt": "2026-08-12T08:58:33.498Z",
+      "viewport": "1440x900@2x",
+      "url": "/governance"
+    },
+    {
+      "id": "12-command-palette",
+      "path": "/ (⌘K open)",
+      "title": "Command Palette",
+      "notes": "Keyboard-first jump; dialog overlay on instrument chrome",
+      "file": "12-command-palette.png",
+      "relativePath": "ui-reference-screenshots/12-command-palette.png",
+      "capturedAt": "2026-08-12T08:58:35.308Z",
+      "viewport": "1440x900@2x"
+    }
+  ]
+}
