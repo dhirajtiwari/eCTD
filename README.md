@@ -46,19 +46,19 @@ Original feature/UX specs describe the **full product vision**. `CURRENT_STATE.m
 
 | Route | Screen |
 |---|---|
-| `/` | Portfolio Dashboard |
-| `/programs/[programId]` | Content Plan / TOC |
-| `/drafting/[section]` | Drafting — LLM generate, provenance overlay, **DOCX/PDF**, review submit |
-| `/review` | Multi-tier review + signatory e-sign |
-| `/validation/[programId]` | Validation, hyperlinks, assemble, **dossier TOC**, **eCTD ZIP** |
-| `/lifecycle/[programId]` | Cumulative lifecycle preview |
-| `/requirements` | Requirement explorer + NL query |
-| `/guidelines` | Guideline change feed |
-| `/audit` | Audit log / inspection pack |
-| `/governance` | Model CoU registry |
-| `/standards` | HA eCTD v3.2.2 / v4.0 catalog (FDA, EMA, PMDA, …) |
-| `/sops` | Company SOP library + alignment vs guidance |
-| `/programs/new` | New dossier wizard (type, study, dates) |
+| `/` | Home — 6-step start + dossiers |
+| `/programs/[programId]` | Dossier plan & sources |
+| `/drafting/[section]` | Draft — LLM generate, provenance overlay, **DOCX/PDF**, review submit |
+| `/review` | Review & sign |
+| `/validation/[programId]` | Validate, hyperlinks, assemble, **dossier TOC**, **eCTD ZIP** |
+| `/lifecycle/[programId]` | Lifecycle preview |
+| `/requirements` | Requirements Q&A |
+| `/guidelines` | Guidance changes |
+| `/audit` | Audit trail / inspection pack |
+| `/governance` | AI model controls |
+| `/standards` | HA eCTD v3.2.2 / v4.0 catalog |
+| `/sops` | Company SOPs + alignment |
+| `/programs/new` | Start a dossier (type, study, dates) |
 
 ## Demo happy path
 

@@ -7,7 +7,9 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { apiPost } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/user-context";
+import { useActiveProgram } from "@/lib/program-context";
 import type { Program, Region } from "@/lib/types";
+import { NextStepBanner } from "@/components/layout/NextStepBanner";
 
 const TYPES = [
   "Original NDA",
@@ -25,6 +27,7 @@ const REGIONS: Region[] = ["FDA", "EMA", "HC", "PMDA", "MHRA", "TGA", "Swissmedi
 export default function NewDossierPage() {
   const router = useRouter();
   const { user } = useCurrentUser();
+  const { setProgramId } = useActiveProgram();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -59,6 +62,7 @@ export default function NewDossierPage() {
         owner: user.name,
         actor: user.name,
       });
+      setProgramId(res.program.id);
       router.push(`/programs/${res.program.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Create failed");
@@ -69,14 +73,23 @@ export default function NewDossierPage() {
 
   return (
     <AppShell
-      title="New dossier"
-      subtitle="Responsible user starts a submission: type, regions, study, dates — then upload sources (M2-01)"
+      title="Start a dossier"
+      subtitle="Step 2 — name the submission. Next you will upload the source documents it is based on."
     >
-      <div className="mx-auto max-w-xl p-5">
+      <div className="mx-auto max-w-xl space-y-4 p-5">
+        <NextStepBanner
+          step={2}
+          title="After you create it, stay on this dossier"
+          href="/sops"
+          cta="Need SOPs first?"
+        >
+          Company SOPs should already be effective. This form only creates the
+          empty CTD skeleton and data room.
+        </NextStepBanner>
         <Card>
           <CardHeader
-            title="Submission-type wizard"
-            subtitle="Instantiates an ICH CTD skeleton pre-bound to the company's SOP set"
+            title="Submission details"
+            subtitle="Type, regions, study ID and dates. After create you land on the data room for this dossier."
           />
           {error && (
             <p className="mb-3 text-sm text-flagged">{error}</p>

@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/Button";
 import { apiGet } from "@/lib/api-client";
 import type { Commitment, GuidelineChange, Program } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
+import { WORKFLOW_STEPS, stepHref } from "@/lib/workflow";
+import { useActiveProgram } from "@/lib/program-context";
 
 const statusPill: Record<string, string> = {
   on_track: "bg-verified-soft text-verified border-verified/20",
@@ -58,11 +60,12 @@ export default function PortfolioDashboard() {
   const programs = data?.programs ?? [];
   const commitments = data?.commitments ?? [];
   const guidelineChanges = data?.guidelineChanges ?? [];
+  const { programId, setProgramId } = useActiveProgram();
 
   return (
     <AppShell
-      title="Portfolio Dashboard"
-      subtitle="Checklist-derived readiness · regulatory intelligence · clocks"
+      title="Home"
+      subtitle="Start a submission, then follow the numbered steps at the top"
     >
       <div className="mx-auto max-w-[1440px] space-y-5 p-5">
         {loading && (
@@ -70,6 +73,31 @@ export default function PortfolioDashboard() {
             <Loader2 className="h-4 w-4 animate-spin" /> Loading portfolio…
           </div>
         )}
+
+        <Card className="border-accent/20 bg-gradient-to-br from-accent-soft/40 to-surface">
+          <CardHeader
+            title="How a filing is built here"
+            subtitle="Do these in order. You can jump back to any step from the bar above."
+          />
+          <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {WORKFLOW_STEPS.map((s) => (
+              <li key={s.id}>
+                <Link
+                  href={stepHref(s.id, programId)}
+                  className="flex h-full items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2 hover:border-accent/40"
+                >
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-[10px] text-white">
+                    {s.n}
+                  </span>
+                  <span>
+                    <span className="block text-sm font-medium">{s.label}</span>
+                    <span className="text-[11px] text-slate">{s.hint}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </Card>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
@@ -128,11 +156,11 @@ export default function PortfolioDashboard() {
         <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-sm font-semibold">Programs</h2>
+              <h2 className="font-display text-sm font-semibold">Your dossiers</h2>
               <div className="flex items-center gap-2">
                 <Link href="/programs/new">
                   <Button size="sm" variant="primary">
-                    New dossier
+                    Start a dossier
                   </Button>
                 </Link>
                 <Button size="sm" variant="ghost" onClick={() => void load()}>
@@ -196,10 +224,21 @@ export default function PortfolioDashboard() {
                       </ul>
                     )}
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <Link href={`/programs/${p.id}`}>
+                      <Link
+                        href={`/programs/${p.id}`}
+                        onClick={() => setProgramId(p.id)}
+                      >
                         <Button size="sm" variant="secondary">
-                          Content plan
+                          Open dossier
                           <ArrowRight className="h-3 w-3" />
+                        </Button>
+                      </Link>
+                      <Link
+                        href={`/drafting/3.2.P.8?programId=${p.id}`}
+                        onClick={() => setProgramId(p.id)}
+                      >
+                        <Button size="sm" variant="ghost">
+                          Draft
                         </Button>
                       </Link>
                       <Link href={`/validation/${p.id}`}>

@@ -8,6 +8,8 @@ import { apiGet } from "@/lib/api-client";
 import type { CouRegistryEntry, GenerationEvent } from "@/lib/types";
 import { cn, formatDateTime } from "@/lib/utils";
 import { Shield, Cpu, Lock, FileCheck, Loader2, RefreshCw } from "lucide-react";
+import { ReferenceGuide } from "@/components/layout/NextStepBanner";
+import { useActiveProgram } from "@/lib/program-context";
 
 type GovSummary = {
   pinnedModels: number;
@@ -25,6 +27,7 @@ type GovSummary = {
 };
 
 export default function GovernancePage() {
+  const { programId } = useActiveProgram();
   const [data, setData] = useState<GovSummary | null>(null);
   const [events, setEvents] = useState<GenerationEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,10 +52,18 @@ export default function GovernancePage() {
 
   return (
     <AppShell
-      title="Model Governance"
-      subtitle="Context of Use · risk class · version pin · generation events (CC-09 · CC-12 · GAP-05 · GAP-27)"
+      title="AI model controls"
+      subtitle="Which model may draft what, and the generation events those runs leave behind"
     >
       <div className="mx-auto max-w-[1100px] space-y-4 p-5">
+        <ReferenceGuide
+          title="Generation events appear after you run Draft → Generate"
+          href={`/drafting/3.2.P.8?programId=${programId}`}
+          cta="Open drafting"
+        >
+          This page is for QA and model owners. Authors spend their time on
+          Draft, Review, and Validate.
+        </ReferenceGuide>
         <div className="flex justify-end">
           <Button size="sm" variant="secondary" onClick={() => void load()}>
             <RefreshCw className="h-3.5 w-3.5" />

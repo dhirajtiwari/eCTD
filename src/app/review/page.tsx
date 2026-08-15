@@ -19,6 +19,8 @@ import {
 import Link from "next/link";
 import { SIGNATURE_MEANINGS } from "@/lib/users";
 import { useCurrentUser } from "@/lib/user-context";
+import { useActiveProgram } from "@/lib/program-context";
+import { NextStepBanner } from "@/components/layout/NextStepBanner";
 
 const tierLabel: Record<string, string> = {
   author: "Author",
@@ -39,6 +41,7 @@ const reviewStatusStyle: Record<string, string> = {
 
 export default function ReviewQueuePage() {
   const { user } = useCurrentUser();
+  const { programId } = useActiveProgram();
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [comments, setComments] = useState<ReviewComment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -123,8 +126,8 @@ export default function ReviewQueuePage() {
 
   return (
     <AppShell
-      title="Review Queue"
-      subtitle="Multi-tier chain · comments · mandatory signatory e-sign · API-backed"
+      title="Review & sign"
+      subtitle="Step 5 — approve each tier. Only the signatory e-sign can mark a section final."
     >
       {toast && (
         <div className="border-b border-accent/20 bg-accent-soft/50 px-4 py-2 text-center text-xs text-accent">
@@ -132,6 +135,15 @@ export default function ReviewQueuePage() {
         </div>
       )}
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
+        <NextStepBanner
+          step={5}
+          title="After sign-off, package the sequence"
+          href={`/validation/${programId}`}
+          cta="Next: validate & ZIP"
+        >
+          Approve through the tiers. The last step is a signatory e-sign with
+          meaning — that is what makes a section final.
+        </NextStepBanner>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             {
@@ -164,7 +176,7 @@ export default function ReviewQueuePage() {
           <div className="border-b border-line px-4 py-3">
             <CardHeader
               title="Assigned reviews"
-              subtitle="POST /api/review · approve advances tiers · esign finalizes (M2-23 · M2-25)"
+              subtitle="Approve moves to the next person. Only e-sign at signatory makes it final."
               className="mb-0"
             />
           </div>

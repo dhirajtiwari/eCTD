@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCurrentUser } from "@/lib/user-context";
+import { useActiveProgram } from "@/lib/program-context";
+import { NextStepBanner } from "@/components/layout/NextStepBanner";
 import type { HyperlinkEdge } from "@/lib/types";
 
 type ValidationResponse = {
@@ -44,6 +46,7 @@ export default function ValidationPage({
 }) {
   const { programId } = use(params);
   const { user } = useCurrentUser();
+  const { setProgramId } = useActiveProgram();
   const [data, setData] = useState<ValidationResponse | null>(null);
   const [pkg, setPkg] = useState<EctdPackage | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,6 +64,10 @@ export default function ValidationPage({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (programId) setProgramId(programId);
+  }, [programId, setProgramId]);
 
   const runValidate = async () => {
     setBusy(true);
@@ -231,10 +238,10 @@ export default function ValidationPage({
 
   return (
     <AppShell
-      title="Validation & Publishing"
+      title="Validate & package"
       subtitle={
         program
-          ? `${program.code} · sequence ${program.sequence} · eCTD ${program.ectdVersion}`
+          ? `Step 6 — ${program.code} seq ${program.sequence} · eCTD ${program.ectdVersion}. Run checks, then download the ZIP.`
           : programId
       }
     >
@@ -244,6 +251,15 @@ export default function ValidationPage({
         </div>
       )}
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
+        <NextStepBanner
+          step={6}
+          title="Run Validate, then Download eCTD ZIP"
+          href="/audit"
+          cta="See the audit trail"
+        >
+          This ZIP is a structural package for the demo — not an agency-certified
+          validator. After you assemble, the audit trail records who did what.
+        </NextStepBanner>
         <div className="grid gap-3 md:grid-cols-4">
           <Card padding="sm">
             <p className="text-[11px] uppercase tracking-wider text-slate">

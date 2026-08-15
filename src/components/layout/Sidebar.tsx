@@ -16,74 +16,82 @@ import {
   Hexagon,
   ChevronRight,
   Layers,
+  FolderPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/lib/user-context";
-
-const DEFAULT_PROGRAM = "prg-nx-401";
-
-const nav = [
-  {
-    label: "Portfolio",
-    items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard }],
-  },
-  {
-    label: "Guidelines",
-    items: [
-      { href: "/guidelines", label: "Change Feed", icon: Scale },
-      { href: "/requirements", label: "Requirement Explorer", icon: GitBranch },
-      { href: "/standards", label: "HA Standards Catalog", icon: BookMarked },
-      { href: "/sops", label: "SOP Library", icon: FileText },
-    ],
-  },
-  {
-    label: "Programs",
-    items: [
-      {
-        href: `/programs/${DEFAULT_PROGRAM}`,
-        label: "Content Plan",
-        icon: BookOpen,
-        match: "/programs/prg",
-      },
-      {
-        href: "/programs/new",
-        label: "New dossier",
-        icon: BookOpen,
-        match: "/programs/new",
-      },
-      {
-        href: `/drafting/3.2.P.8?programId=${DEFAULT_PROGRAM}`,
-        label: "Drafting Workspace",
-        icon: FileText,
-        match: "/drafting",
-      },
-      { href: "/review", label: "Review Queue", icon: ClipboardList },
-      {
-        href: `/validation/${DEFAULT_PROGRAM}`,
-        label: "Validation & Publish",
-        icon: Package,
-        match: "/validation",
-      },
-      {
-        href: `/lifecycle/${DEFAULT_PROGRAM}`,
-        label: "Lifecycle Preview",
-        icon: Layers,
-        match: "/lifecycle",
-      },
-    ],
-  },
-  {
-    label: "Governance",
-    items: [
-      { href: "/audit", label: "Audit Log", icon: Shield },
-      { href: "/governance", label: "Model Governance", icon: Settings2 },
-    ],
-  },
-];
+import { useActiveProgram } from "@/lib/program-context";
 
 export function Sidebar() {
   const pathname = usePathname();
   const { user, setUserId, users } = useCurrentUser();
+  const { programId } = useActiveProgram();
+
+  const nav = [
+    {
+      label: "Start here",
+      items: [
+        { href: "/", label: "Home", icon: LayoutDashboard, match: "/" },
+        { href: "/sops", label: "1. Company SOPs", icon: FileText, match: "/sops" },
+        {
+          href: "/programs/new",
+          label: "2. Start a dossier",
+          icon: FolderPlus,
+          match: "/programs/new",
+        },
+      ],
+    },
+    {
+      label: "This dossier",
+      items: [
+        {
+          href: `/programs/${programId}`,
+          label: "3. Plan & sources",
+          icon: BookOpen,
+          match: "/programs/",
+        },
+        {
+          href: `/drafting/3.2.P.8?programId=${programId}`,
+          label: "4. Draft",
+          icon: FileText,
+          match: "/drafting",
+        },
+        { href: "/review", label: "5. Review & sign", icon: ClipboardList, match: "/review" },
+        {
+          href: `/validation/${programId}`,
+          label: "6. Validate & ZIP",
+          icon: Package,
+          match: "/validation",
+        },
+        {
+          href: `/lifecycle/${programId}`,
+          label: "Lifecycle view",
+          icon: Layers,
+          match: "/lifecycle",
+        },
+      ],
+    },
+    {
+      label: "Rules & evidence",
+      items: [
+        { href: "/guidelines", label: "Guidance changes", icon: Scale, match: "/guidelines" },
+        {
+          href: "/requirements",
+          label: "Requirements Q&A",
+          icon: GitBranch,
+          match: "/requirements",
+        },
+        { href: "/standards", label: "HA standards", icon: BookMarked, match: "/standards" },
+        { href: "/audit", label: "Audit trail", icon: Shield, match: "/audit" },
+        {
+          href: "/governance",
+          label: "AI model controls",
+          icon: Settings2,
+          match: "/governance",
+        },
+      ],
+    },
+  ];
 
   return (
     <aside className="flex h-full w-[240px] shrink-0 flex-col border-r border-white/5 bg-ink text-white">
@@ -96,7 +104,7 @@ export function Sidebar() {
             Aether eCTD
           </div>
           <div className="truncate text-[10px] text-white/40">
-            Agentic submission platform
+            Follow the numbered steps
           </div>
         </div>
       </div>
@@ -109,14 +117,15 @@ export function Sidebar() {
             </div>
             <ul className="space-y-0.5">
               {group.items.map((item) => {
-                const matchPath =
-                  "match" in item && item.match ? item.match : item.href;
                 const active =
-                  matchPath === "/"
+                  item.match === "/"
                     ? pathname === "/"
-                    : pathname === matchPath ||
-                      pathname.startsWith(matchPath + "/") ||
-                      pathname.startsWith(matchPath);
+                    : item.match === "/programs/"
+                      ? pathname.startsWith("/programs/") &&
+                        !pathname.startsWith("/programs/new")
+                      : pathname === item.match ||
+                        pathname.startsWith(item.match + "/") ||
+                        pathname.startsWith(item.match);
                 return (
                   <li key={item.href + item.label}>
                     <Link
@@ -151,7 +160,7 @@ export function Sidebar() {
 
       <div className="border-t border-white/5 p-3 space-y-2">
         <label className="block px-1 text-[10px] font-semibold uppercase tracking-wider text-white/30">
-          Act as role
+          Act as (demo role)
         </label>
         <select
           value={user.id}
@@ -165,6 +174,9 @@ export function Sidebar() {
             </option>
           ))}
         </select>
+        <p className="px-1 text-[10px] leading-snug text-white/35">
+          Demo only. Production would use your SSO login.
+        </p>
         <div className="flex items-center gap-2.5 rounded-lg bg-white/5 px-2.5 py-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-full bg-verified/30 font-mono text-[10px] font-semibold text-verified-soft">
             {user.initials}

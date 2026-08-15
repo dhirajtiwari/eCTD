@@ -8,6 +8,8 @@ import { apiGet } from "@/lib/api-client";
 import type { AuditEvent } from "@/lib/types";
 import { cn, formatDateTime } from "@/lib/utils";
 import { Bot, Cpu, Download, Loader2, Shield, User } from "lucide-react";
+import { ReferenceGuide } from "@/components/layout/NextStepBanner";
+import { useActiveProgram } from "@/lib/program-context";
 
 const actionColor: Record<string, string> = {
   GENERATE: "text-accent bg-accent-soft",
@@ -19,6 +21,7 @@ const actionColor: Record<string, string> = {
 };
 
 export default function AuditPage() {
+  const { programId } = useActiveProgram();
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [entityId, setEntityId] = useState("3.2.P.8");
@@ -54,14 +57,22 @@ export default function AuditPage() {
 
   return (
     <AppShell
-      title="Audit Log / Evidence View"
-      subtitle="GET /api/audit · immutable reconstruction · inspection pack export"
+      title="Audit trail"
+      subtitle="Who generated, edited, or signed what — export a pack for one section"
     >
       <div className="mx-auto max-w-[1100px] space-y-4 p-5">
+        <ReferenceGuide
+          title="This is the evidence view, not a work queue"
+          href={`/validation/${programId}`}
+          cta="Back to validate & ZIP"
+        >
+          Generate, edit, and e-sign happen on Draft and Review. Come here to
+          reconstruct who did what, or export a pack for one section ID.
+        </ReferenceGuide>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate">
             Live feed of agent generation, critic passes, human edits, and
-            e-signatures (CC-11).
+            e-signatures.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -85,7 +96,7 @@ export default function AuditPage() {
           <div className="border-b border-line px-4 py-3">
             <CardHeader
               title="Event stream"
-              subtitle="Append-only · queryable · GxP retention"
+              subtitle="Newest first. Resetting the demo store clears this list."
               className="mb-0"
             />
           </div>

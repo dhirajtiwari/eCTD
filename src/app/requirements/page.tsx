@@ -8,8 +8,11 @@ import { apiGet, apiPost } from "@/lib/api-client";
 import type { RequirementUnit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ArrowRight, GitBranch, Loader2, Search, Sparkles } from "lucide-react";
+import { ReferenceGuide } from "@/components/layout/NextStepBanner";
+import { useActiveProgram } from "@/lib/program-context";
 
 export default function RequirementsPage() {
+  const { programId } = useActiveProgram();
   const [requirements, setRequirements] = useState<RequirementUnit[]>([]);
   const [query, setQuery] = useState("");
   const [answer, setAnswer] = useState<{
@@ -64,14 +67,22 @@ export default function RequirementsPage() {
 
   return (
     <AppShell
-      title="Requirement Explorer"
-      subtitle="Knowledge graph · NL query API · bidirectional traceability"
+      title="Requirements Q&A"
+      subtitle="Ask what the guidance requires. Answers cite sources. This does not draft the dossier."
     >
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
+        <ReferenceGuide
+          title="Look up a rule, then go back to drafting"
+          href={`/drafting/3.2.P.8?programId=${programId}`}
+          cta="Return to draft"
+        >
+          Use this when you are unsure what ICH/FDA/internal SOPs require. Then
+          open the leaf and generate or edit there.
+        </ReferenceGuide>
         <Card className="border-accent/20 bg-gradient-to-r from-accent-soft/40 to-surface">
           <CardHeader
-            title="Ask the knowledge base"
-            subtitle="POST /api/requirements/query · every answer cites sources (M1-18)"
+            title="Ask a question"
+            subtitle="Every answer must cite a guideline or SOP excerpt"
           />
           <div className="flex gap-2">
             <div className="relative flex-1">

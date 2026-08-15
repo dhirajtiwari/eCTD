@@ -24,20 +24,22 @@ Two product modules + cross-cutting controls, as specified in the handoff:
 
 | Route | Screen | Key capabilities live today |
 |---|---|---|
-| `/` | Portfolio Dashboard | Programs, readiness meters, intel feed, commitments |
-| `/programs/[programId]` | Content Plan / TOC | ICH-style leaves, **per-dossier data room**, focus module, links to draft/validate |
-| `/drafting/[sectionId]` | Drafting Workspace | 3-pane: sources (highlight) · editor · citation map/agents; Generate; Edit/Save; Submit review; **DOCX/PDF leaf download** |
-| `/review` | Review Queue | Approve / reject / escalate; multi-tier advance; signatory e-sign |
-| `/validation/[programId]` | Validation & Publishing | Validate, CV keywords, remediate, assemble, **wire hyperlinks**, **dossier TOC PDF**, **eCTD ZIP** |
+| `/` | Home | Guided 6-step start + programs, readiness, intel, commitments |
+| `/programs/[programId]` | Dossier plan & sources | ICH-style leaves, **per-dossier data room**, focus module, links to draft/validate |
+| `/drafting/[sectionId]` | Draft (step 4) | 3-pane: sources (highlight) · editor · citation map/agents; Generate; Edit/Save; Submit review; **DOCX/PDF leaf download** |
+| `/review` | Review & sign | Approve / reject / escalate; multi-tier advance; signatory e-sign |
+| `/validation/[programId]` | Validate & package | Validate, CV keywords, remediate, assemble, **wire hyperlinks**, **dossier TOC PDF**, **eCTD ZIP** |
 | `/lifecycle/[programId]` | Lifecycle preview | Cumulative / sequence archive style views |
-| `/requirements` | Requirement Explorer | Requirement units + **NL knowledge query** (LLM if key set) |
-| `/guidelines` | Guideline Change Feed | Change cards, connector toggles, crawl/notify demo |
-| `/audit` | Audit / Evidence | Event stream, inspection pack export |
-| `/governance` | Model governance | CoU registry, generation events, policy copy |
-| `/standards` | HA Standards Catalog | Pinned FDA/EMA/ICH/PMDA/HC/MHRA/TGA/Swissmedic eCTD 3.2.2 vs 4.0 status |
-| `/sops` | SOP Library | Upload company SOPs (file or paste), fetch official pubs, alignment vs guidance, human revise / mark effective |
-| `/programs/new` | New dossier wizard | Responsible user: type, regions, eCTD version, study ID, due date, planned submit, focus module |
+| `/requirements` | Requirements Q&A | Requirement units + **NL knowledge query** (LLM if key set) |
+| `/guidelines` | Guidance changes | Change cards, connector toggles, crawl/notify demo |
+| `/audit` | Audit trail | Event stream, inspection pack export |
+| `/governance` | AI model controls | CoU registry, generation events, policy copy |
+| `/standards` | HA standards | Pinned FDA/EMA/ICH/PMDA/HC/MHRA/TGA/Swissmedic eCTD 3.2.2 vs 4.0 status |
+| `/sops` | Company SOPs | Upload company SOPs (file or paste), fetch official pubs, alignment vs guidance, human revise / mark effective |
+| `/programs/new` | Start a dossier | Responsible user: type, regions, eCTD version, study ID, due date, planned submit, focus module |
 | ⌘K | Command palette | Jump to screens / actions |
+
+**Wayfinding (16 Aug):** Persistent **1–6 step strip** under the title bar; sidebar grouped as Start here / This dossier / Rules & evidence. Same routes and APIs — labels and next-step banners only.
 
 **Design system:** Ink/Paper/Verified/Pending/Flagged palette · Space Grotesk + Inter + IBM Plex Mono · Provenance chips · density-first instrument layout (see UX spec + screenshots under `docs/ui-reference-screenshots/`).
 

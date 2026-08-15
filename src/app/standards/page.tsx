@@ -6,6 +6,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { apiGet } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { BookOpen, ExternalLink } from "lucide-react";
+import { ReferenceGuide } from "@/components/layout/NextStepBanner";
 import type { HaStandardEntry } from "@/lib/data/ha-standards-catalog";
 
 type Catalog = {
@@ -48,10 +49,18 @@ export default function StandardsPage() {
 
   return (
     <AppShell
-      title="HA Standards Catalog"
-      subtitle="Pinned eCTD v3.2.2 / v4.0 packs — last reviewed against public FDA, EMA, ICH, PMDA sources"
+      title="Health-authority standards"
+      subtitle="Which eCTD version each agency accepts. Planning aid — not a certified validator."
     >
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
+        <ReferenceGuide
+          title="Use this when choosing 3.2.2 vs 4.0"
+          href="/programs/new"
+          cta="Start a dossier"
+        >
+          Pick the version on the new-dossier form. Then validate before you
+          download the ZIP.
+        </ReferenceGuide>
         {data && (
           <>
             <Card className="border-accent/20">

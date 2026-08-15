@@ -11,6 +11,8 @@ import type { CumulativeLeafView, SequenceRecord } from "@/lib/types";
 import { cn, formatDateTime } from "@/lib/utils";
 import { Archive, Loader2, RefreshCw } from "lucide-react";
 import { useCurrentUser } from "@/lib/user-context";
+import { useActiveProgram } from "@/lib/program-context";
+import { NextStepBanner } from "@/components/layout/NextStepBanner";
 
 type LifecycleResponse = {
   sequences: SequenceRecord[];
@@ -35,6 +37,7 @@ export default function LifecyclePage({
 }) {
   const { programId } = use(params);
   const { user } = useCurrentUser();
+  const { setProgramId } = useActiveProgram();
   const [data, setData] = useState<LifecycleResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
@@ -55,6 +58,10 @@ export default function LifecyclePage({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (programId) setProgramId(programId);
+  }, [programId, setProgramId]);
 
   const setOp = async (
     section: string,
@@ -97,8 +104,8 @@ export default function LifecyclePage({
 
   return (
     <AppShell
-      title="Lifecycle & cumulative preview"
-      subtitle={`${programId} · as agency will see (M2-03 · M2-33 · GAP-13)`}
+      title="Lifecycle preview"
+      subtitle="How this sequence looks to the agency after new / replace / append / delete"
     >
       {toast && (
         <div className="border-b border-accent/20 bg-accent-soft/40 px-4 py-2 text-center text-xs text-accent">
@@ -106,6 +113,15 @@ export default function LifecyclePage({
         </div>
       )}
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
+        <NextStepBanner
+          step={6}
+          title="Set lifecycle ops, then go assemble the ZIP"
+          href={`/validation/${programId}`}
+          cta="Validate & ZIP"
+        >
+          This view is the “as the agency will see it” check. It does not
+          transmit anything.
+        </NextStepBanner>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => void load()}>
             <RefreshCw className="h-3.5 w-3.5" />

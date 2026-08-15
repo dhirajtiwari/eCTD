@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { CommandPalette } from "./CommandPalette";
+import { WorkflowStrip } from "./WorkflowStrip";
 import { UserProvider } from "@/lib/user-context";
+import { ProgramProvider } from "@/lib/program-context";
 
 export function AppShell({
   children,
@@ -27,21 +29,24 @@ export function AppShell({
 
   return (
     <UserProvider>
-      <div className="flex h-screen overflow-hidden bg-paper">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar
-            title={title}
-            subtitle={subtitle}
-            onCommandOpen={() => setCmdOpen(true)}
-            actions={actions}
-          />
-          <main className="app-canvas min-h-0 flex-1 overflow-y-auto">
-            {children}
-          </main>
+      <ProgramProvider>
+        <div className="flex h-screen overflow-hidden bg-paper">
+          <Sidebar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <TopBar
+              title={title}
+              subtitle={subtitle}
+              onCommandOpen={() => setCmdOpen(true)}
+              actions={actions}
+            />
+            <WorkflowStrip />
+            <main className="app-canvas min-h-0 flex-1 overflow-y-auto">
+              {children}
+            </main>
+          </div>
+          <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
         </div>
-        <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
-      </div>
+      </ProgramProvider>
     </UserProvider>
   );
 }

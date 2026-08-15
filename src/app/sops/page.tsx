@@ -10,6 +10,7 @@ import type { SopAlignmentFinding, SopDocument } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/lib/user-context";
 import { FileUp, Radio, RefreshCw } from "lucide-react";
+import { NextStepBanner } from "@/components/layout/NextStepBanner";
 
 export default function SopsPage() {
   const { user } = useCurrentUser();
@@ -143,8 +144,8 @@ export default function SopsPage() {
 
   return (
     <AppShell
-      title="SOP Library"
-      subtitle="Company SOPs bound into drafting · periodic check vs official guidance (M1-03 · M1-05 · M1-15 · M1-17)"
+      title="Company SOPs"
+      subtitle="Step 1 — upload internal procedures. Drafting only uses SOPs marked effective."
     >
       {toast && (
         <div className="border-b border-accent/20 bg-accent-soft/40 px-4 py-2 text-center text-xs text-accent">
@@ -152,6 +153,16 @@ export default function SopsPage() {
         </div>
       )}
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
+        <NextStepBanner
+          step={1}
+          title="Keep SOPs current, then start the submission"
+          href="/programs/new"
+          cta="Next: start a dossier"
+        >
+          Upload or revise SOPs on the right. Mark new ones effective so
+          authors and agents can use them. Official-publication checks never
+          rewrite an SOP by themselves.
+        </NextStepBanner>
         <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
           <Card padding="none">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">

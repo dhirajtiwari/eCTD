@@ -85,9 +85,9 @@ export function TopBar({
         </Link>
 
         <Link href="/requirements">
-          <Button size="sm" variant="primary">
+          <Button size="sm" variant="secondary">
             <Sparkles className="h-3.5 w-3.5" />
-            Ask knowledge
+            Ask a requirement
           </Button>
         </Link>
 

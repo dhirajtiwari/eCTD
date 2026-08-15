@@ -10,6 +10,7 @@ import type { GuidelineChange } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
 import { Bell, Loader2, Radio, RefreshCw } from "lucide-react";
 import { useCurrentUser } from "@/lib/user-context";
+import { ReferenceGuide } from "@/components/layout/NextStepBanner";
 
 export default function GuidelinesPage() {
   const { user } = useCurrentUser();
@@ -77,8 +78,8 @@ export default function GuidelinesPage() {
 
   return (
     <AppShell
-      title="Guideline Change Feed"
-      subtitle="Authoritative sources · crawl/diff · impact on CTD sections & programs (M1-01 · M1-02 · M1-19)"
+      title="Guidance changes"
+      subtitle="Official publications that may affect your SOPs and in-flight dossiers"
     >
       {toast && (
         <div className="border-b border-accent/20 bg-accent-soft/40 px-4 py-2 text-center text-xs text-accent">
@@ -86,6 +87,14 @@ export default function GuidelinesPage() {
         </div>
       )}
       <div className="mx-auto max-w-[1000px] space-y-4 p-5">
+        <ReferenceGuide
+          title="New publications should trigger an SOP check"
+          href="/sops"
+          cta="Open company SOPs"
+        >
+          Fetch or crawl here, then run alignment on the SOP library. Conflicts
+          are never auto-resolved.
+        </ReferenceGuide>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
             {authorities.map((a) => (

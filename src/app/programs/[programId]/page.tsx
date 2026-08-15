@@ -12,7 +12,9 @@ import type { Commitment, DossierDocument, Program, TocLeaf } from "@/lib/types"
 import { cn, formatDate } from "@/lib/utils";
 import { AlertTriangle, FileText, ListChecks, Loader2, Package, Upload } from "lucide-react";
 import { useCurrentUser } from "@/lib/user-context";
+import { useActiveProgram } from "@/lib/program-context";
 import { FileTextInput } from "@/components/ui/FileTextInput";
+import { NextStepBanner } from "@/components/layout/NextStepBanner";
 
 type PlanResponse = {
   program: Program;
@@ -30,6 +32,7 @@ export default function ContentPlanPage({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const { user } = useCurrentUser();
+  const { setProgramId } = useActiveProgram();
   const [docs, setDocs] = useState<DossierDocument[]>([]);
   const [upload, setUpload] = useState({
     title: "",
@@ -63,6 +66,10 @@ export default function ContentPlanPage({
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (data?.program.id) setProgramId(data.program.id);
+  }, [data?.program.id, setProgramId]);
+
   const program = data?.program;
   const leaves = data?.leaves ?? [];
   const byModule = [1, 2, 3, 4, 5].map((m) => ({
@@ -75,10 +82,10 @@ export default function ContentPlanPage({
 
   return (
     <AppShell
-      title={program ? `Content Plan · ${program.code}` : "Content Plan"}
+      title={program ? `Dossier · ${program.code}` : "Dossier"}
       subtitle={
         program
-          ? `${program.name} · ICH TOC hierarchy · requirement checklist readiness`
+          ? `${program.name} · Step 3 — upload sources here, then open a module to draft`
           : programId
       }
     >
@@ -95,6 +102,20 @@ export default function ContentPlanPage({
         )}
         {program && (
           <>
+            <NextStepBanner
+              step={3}
+              title="Add this dossier’s source files, then draft a section"
+              href={
+                firstDraftable
+                  ? `/drafting/${encodeURIComponent(firstDraftable.section)}?programId=${program.id}`
+                  : `/drafting/3.2.P.8?programId=${program.id}`
+              }
+              cta={`Next: draft ${firstDraftable?.section ?? "3.2.P.8"}`}
+            >
+              Files in the data room below apply only to {program.code}. Company
+              SOPs still apply. Open a row in the table of contents to write
+              that leaf.
+            </NextStepBanner>
             <div className="grid gap-3 md:grid-cols-3">
               <Card className="md:col-span-2">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -171,8 +192,8 @@ export default function ContentPlanPage({
 
             <Card>
               <CardHeader
-                title="Dossier data room"
-                subtitle="Sources uploaded here are bound to this dossier only and retrieved during drafting (M2-14)"
+                title="This dossier’s source files"
+                subtitle="CSR, CoA, stability reports, specs — used only when drafting this submission"
               />
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-2">
@@ -283,8 +304,8 @@ export default function ContentPlanPage({
             <Card padding="none">
               <div className="border-b border-line px-4 py-3">
                 <CardHeader
-                  title="Table of contents"
-                  subtitle="ICH Comprehensive TOC · per-leaf status, owner, due date, lifecycle (M2-02 · M2-03)"
+                  title="Sections to write (ICH table of contents)"
+                  subtitle="Click a leaf to draft it. Status and owner update as you generate and review."
                   className="mb-0"
                 />
               </div>

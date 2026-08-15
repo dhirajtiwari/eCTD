@@ -20,6 +20,7 @@ import {
   Table2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { NextStepBanner } from "@/components/layout/NextStepBanner";
 import { ProvenanceChip } from "@/components/ui/ProvenanceChip";
 import { ConfidenceBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
@@ -40,6 +41,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { stabilityTable as defaultTable } from "@/lib/data/mock";
 import { useCurrentUser } from "@/lib/user-context";
+import { useActiveProgram } from "@/lib/program-context";
 import {
   buildCitationMapFromBlocks,
   buildOverlayHighlightClient,
@@ -103,6 +105,7 @@ function DraftingWorkspaceInner({
   params: Promise<{ sectionId: string }>;
 }) {
   const { user } = useCurrentUser();
+  const { setProgramId: rememberProgram } = useActiveProgram();
   const { sectionId: raw } = use(params);
   const sectionId = decodeURIComponent(raw);
   const searchParams = useSearchParams();
@@ -171,6 +174,10 @@ function DraftingWorkspaceInner({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (programId) rememberProgram(programId);
+  }, [programId, rememberProgram]);
 
   const openProvenance = (
     p: ProvenanceRef,
@@ -343,7 +350,7 @@ function DraftingWorkspaceInner({
   return (
     <AppShell
       title={`Drafting · ${sectionId} ${title}`}
-      subtitle={`${programId} · ${domainLabel} · grounded generation · human sign-off required`}
+      subtitle={`Step 4 — generate from this dossier’s sources and SOPs, then edit. Human sign-off is still required.`}
       actions={
         <div className="flex items-center gap-2">
           <StatusBadge status={status} />
@@ -362,7 +369,22 @@ function DraftingWorkspaceInner({
           {toast}
         </div>
       )}
-      <div className="flex h-[calc(100vh-3.5rem)] min-h-0">
+      <div className="border-b border-line px-4 py-2">
+        <NextStepBanner
+          step={4}
+          title={
+            status === "final"
+              ? "This leaf is signed final — package it"
+              : "Generate or edit, then submit for review"
+          }
+          href={status === "final" ? `/validation/${programId}` : "/review"}
+          cta={status === "final" ? "Validate & ZIP" : "Go to review queue"}
+        >
+          Left: sources for this dossier and SOPs. Center: the draft. Right:
+          citations. Agents cannot finalize — only a signatory e-sign can.
+        </NextStepBanner>
+      </div>
+      <div className="flex h-[calc(100vh-12.5rem)] min-h-0">
         <aside className="flex w-[320px] shrink-0 flex-col border-r border-line bg-surface">
           <div className="border-b border-line px-3 py-2.5">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-slate">
