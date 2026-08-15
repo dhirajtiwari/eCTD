@@ -15,6 +15,7 @@ import { useCurrentUser } from "@/lib/user-context";
 import { useActiveProgram } from "@/lib/program-context";
 import { FileTextInput } from "@/components/ui/FileTextInput";
 import { NextStepBanner } from "@/components/layout/NextStepBanner";
+import { MissingDossier } from "@/components/layout/MissingDossier";
 
 type PlanResponse = {
   program: Program;
@@ -95,7 +96,10 @@ export default function ContentPlanPage({
             <Loader2 className="h-4 w-4 animate-spin" /> Loading plan…
           </div>
         )}
-        {error && (
+        {error && !program && (
+          <MissingDossier requestedId={programId} detail={error} />
+        )}
+        {error && program && (
           <div className="rounded-lg border border-flagged/30 bg-flagged-soft px-3 py-2 text-sm text-flagged">
             {error}
           </div>

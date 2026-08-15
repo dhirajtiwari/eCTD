@@ -191,8 +191,9 @@ export default function GuidelinesPage() {
                           key={pid}
                           href={`/programs/${pid}`}
                           className="font-mono text-[11px] text-accent hover:underline"
+                          title="Opens this program if it is still in the demo store"
                         >
-                          {pid}
+                          {pid.replace(/^prg-/, "").toUpperCase()}
                         </Link>
                       ))}
                       <Button

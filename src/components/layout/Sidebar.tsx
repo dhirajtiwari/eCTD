@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   FileText,
@@ -24,8 +24,11 @@ import { useActiveProgram } from "@/lib/program-context";
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, setUserId, users } = useCurrentUser();
-  const { programId } = useActiveProgram();
+  const { programId, programs, setProgramId } = useActiveProgram();
+  const activeProgram =
+    programs.find((p) => p.id === programId) ?? programs[0];
 
   const nav = [
     {
@@ -115,6 +118,30 @@ export function Sidebar() {
             <div className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/30">
               {group.label}
             </div>
+            {group.label === "This dossier" && programs.length > 0 && (
+              <select
+                value={activeProgram?.id ?? programId}
+                onChange={(e) => {
+                  setProgramId(e.target.value);
+                  if (
+                    pathname.startsWith("/programs/") ||
+                    pathname.startsWith("/validation/") ||
+                    pathname.startsWith("/lifecycle/") ||
+                    pathname.startsWith("/drafting/")
+                  ) {
+                    router.push(`/programs/${e.target.value}`);
+                  }
+                }}
+                className="mb-1.5 w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] text-white outline-none focus:border-accent"
+                aria-label="Choose dossier for steps 3–6"
+              >
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id} className="bg-ink text-white">
+                    {p.code}
+                  </option>
+                ))}
+              </select>
+            )}
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const active =

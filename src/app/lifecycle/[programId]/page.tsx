@@ -13,6 +13,7 @@ import { Archive, Loader2, RefreshCw } from "lucide-react";
 import { useCurrentUser } from "@/lib/user-context";
 import { useActiveProgram } from "@/lib/program-context";
 import { NextStepBanner } from "@/components/layout/NextStepBanner";
+import { MissingDossier } from "@/components/layout/MissingDossier";
 
 type LifecycleResponse = {
   sequences: SequenceRecord[];
@@ -42,14 +43,19 @@ export default function LifecyclePage({
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setMissing(false);
     try {
       const res = await apiGet<LifecycleResponse>(
         `/api/lifecycle/${programId}`
       );
       setData(res);
+    } catch {
+      setData(null);
+      setMissing(true);
     } finally {
       setLoading(false);
     }
@@ -112,6 +118,9 @@ export default function LifecyclePage({
           {toast}
         </div>
       )}
+      {missing ? (
+        <MissingDossier requestedId={programId} />
+      ) : (
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
         <NextStepBanner
           step={6}
@@ -289,6 +298,7 @@ export default function LifecyclePage({
           </>
         )}
       </div>
+      )}
     </AppShell>
   );
 }

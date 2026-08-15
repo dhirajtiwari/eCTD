@@ -23,6 +23,7 @@ import Link from "next/link";
 import { useCurrentUser } from "@/lib/user-context";
 import { useActiveProgram } from "@/lib/program-context";
 import { NextStepBanner } from "@/components/layout/NextStepBanner";
+import { MissingDossier } from "@/components/layout/MissingDossier";
 import type { HyperlinkEdge } from "@/lib/types";
 
 type ValidationResponse = {
@@ -250,6 +251,9 @@ export default function ValidationPage({
           {toast}
         </div>
       )}
+      {data && !program ? (
+        <MissingDossier requestedId={programId} />
+      ) : (
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
         <NextStepBanner
           step={6}
@@ -624,6 +628,7 @@ export default function ValidationPage({
           </Card>
         )}
       </div>
+      )}
     </AppShell>
   );
 }
