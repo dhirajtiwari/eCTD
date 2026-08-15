@@ -172,5 +172,6 @@ npm run dev                  # http://localhost:3000
 | `eCTD-Agentic-AI-Platform-Feature-Spec.md` | Original engineering handoff (**as-is requirements**) |
 | `eCTD-Agentic-AI-Platform-UX-UI-Design.md` | Original UX handoff (**as-is**) |
 | `ui-reference-screenshots/` | Visual reference pack |
+| `ENTERPRISE_eCTD_MARKET_AND_GUIDELINES_RESEARCH.md` | Global eCTD guidelines, market tools, enterprise roadmap |
 
-Original feature/UX specs describe **target product scope**. This file describes **implemented demo scope**. Use both: specs for roadmap, CURRENT_STATE for engineering handoff of the running app.
+Original feature/UX specs describe **target product scope**. This file describes **implemented demo scope**. Use both: specs for roadmap, CURRENT_STATE for engineering handoff of the running app. For competitive positioning and HA timelines, use the enterprise research document.

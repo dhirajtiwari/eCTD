@@ -26,6 +26,7 @@ npm run test:e2e             # API flow test (dev server must be running)
 | File | Description |
 |---|---|
 | **[`CURRENT_STATE.md`](docs/CURRENT_STATE.md)** | **Implemented app state** (screens, AI, export, APIs, gaps) |
+| **[`ENTERPRISE_eCTD_MARKET_AND_GUIDELINES_RESEARCH.md`](docs/ENTERPRISE_eCTD_MARKET_AND_GUIDELINES_RESEARCH.md)** | **Market + guidelines research** (global eCTD, v4.0, tools, enterprise roadmap) |
 | [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, full API table, provenance & package builder |
 | [`ECTD_DOCUMENT_STANDARDS.md`](docs/ECTD_DOCUMENT_STANDARDS.md) | FDA/ICH leaf PDF rules + ZIP package layout |
 | [`GAP_ANALYSIS.md`](docs/GAP_ANALYSIS.md) | Spec vs 2026 regulatory practice gaps |
