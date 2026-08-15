@@ -1,0 +1,32 @@
+DRUG PRODUCT SPECIFICATION  SPEC-DP-NX402
+Product: nexoratinib 50 mg film-coated tablets
+Version 3.0  Effective 15-Jan-2026  Status: Approved
+Site: Aether Bio Site A  Method owner: QC Analytical
+
+===PAGE 1===
+1. Identification
+The specification applies to the commercial film-coated tablet, 50 mg nexoratinib
+(free base), immediate-release, for oral administration.
+
+2. Acceptance criteria (shall)
+
+Attribute                 Method              Acceptance criterion
+Appearance                Visual              White to off-white round tablet, debossed NX 50
+Identification            HPLC / UV           Retention time and UV spectrum correspond to standard
+Assay                     HPLC                95.0% to 105.0% of label claim
+Degradation product DP-A   HPLC                NMT 0.20%
+Any unspecified degr.     HPLC                NMT 0.10%
+Total degradation         HPLC                NMT 0.50%
+Dissolution               USP <711> App. II   Q = 80% in 30 minutes; 0.1 N HCl; 75 rpm
+Uniformity of dosage      USP <905>           Meets pharmacopeial requirements
+Water content             KF                  NMT 2.0%
+Microbial limits          USP <61>/<62>       Meets USP criteria for non-aqueous oral
+
+===PAGE 2===
+3. Shelf-life specification
+The same acceptance criteria apply through the labeled shelf life. Shelf-life
+duration is assigned only from the frozen stability snapshot (see R-4401).
+
+4. Change control
+Any widening of DP-A or assay limits requires a prior-approval supplement and
+an SOP-REG-044 consistency check across 3.2.P.5.1, 3.2.P.8, and 2.3.

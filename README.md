@@ -19,6 +19,7 @@ Open [http://localhost:3000](http://localhost:3000). Press **⌘K** for the comm
 ```bash
 npm run build && npm start   # production
 npm run test:e2e             # API flow test (dev server must be running)
+npm run test:e2e:realistic   # NX-402 fixtures: SOPs + data room + draft + ZIP
 ```
 
 ## Documentation (`docs/`)

@@ -1,0 +1,60 @@
+STABILITY REPORT R-4401
+Drug product: nexoratinib 50 mg film-coated tablets
+Protocol: STP-DP-028 v2.0
+Report version: 1.0  Effective 12-Jun-2026
+Primary batches: DP-2401, DP-2402, DP-2403
+Packaging: commercial HDPE bottle, child-resistant closure, desiccant
+Data freeze ID: DR-NX402-SEQ0001-STAB
+
+===PAGE 1===
+1. Summary
+This report presents long-term (25 °C/60% RH) data through 18 months and
+accelerated (40 °C/75% RH) data through 6 months for three primary commercial
+batches. No significant change was observed. A 24-month shelf-life claim is not
+assigned in this report.
+
+2. Study design
+Batches were packaged in the commercial HDPE bottle with child-resistant closure
+and desiccant and placed on stability under long-term (25 °C/60% RH) and
+accelerated (40 °C/75% RH) conditions in accordance with ICH Q1A(R2) and
+protocol STP-DP-028 v2.0.
+
+===PAGE 2===
+3. Long-term results (25 °C ± 2 °C / 60% RH ± 5% RH)
+
+At the 18-month time point, assay values for batches DP-2401, DP-2402, and
+DP-2403 were 99.1%, 98.8%, and 99.4% of label claim, respectively. Individual
+degradation product DP-A was 0.11%, 0.13%, and 0.10% (NMT 0.20%). Dissolution
+(Q = 80% in 30 min) was met for all 12 units per batch. Water content remained
+≤1.4%.
+
+Through 18 months of long-term storage, assay remained within 95.0–105.0% of
+label claim, degradation product DP-A remained ≤0.20%, and dissolution met
+Q = 80% in 30 minutes for all tested units.
+
+Tabulated 18-month assay (percent label claim):
+  DP-2401  99.1
+  DP-2402  98.8
+  DP-2403  99.4
+
+===PAGE 3===
+4. Accelerated results (40 °C/75% RH)
+At 6 months accelerated, assay remained within specification for all three
+primary batches (98.4–99.0% LC). Impurity DP-A did not exceed 0.17%.
+Dissolution acceptance criteria were met. Intermediate condition was not
+triggered.
+
+5. Photostability
+Confirmatory ICH Q1B exposure of the marketed pack showed no significant change
+in appearance, assay, or DP-A. Unpacked product showed a slight increase in
+DP-A (0.18%) still within specification. Secondary carton is justified.
+
+6. Shelf-life discussion
+The data support continued monitoring to 24 months. A shelf-life claim of
+24 months would require the 24-month pull currently scheduled for October 2026.
+No assignment of a 24-month shelf life is made in this report based on currently
+available long-term data.
+
+7. Conclusion
+Nexoratinib 50 mg film-coated tablets remain within SPEC-DP-NX402 v3.0 through
+18 months long-term and 6 months accelerated in the commercial pack.

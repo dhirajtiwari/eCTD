@@ -1,0 +1,22 @@
+CERTIFICATE OF ANALYSIS
+COA-DP-2401  Batch DP-2401
+Product: nexoratinib 50 mg film-coated tablets
+Specification: SPEC-DP-NX402 v3.0
+Manufacture date: 12-Nov-2024  Expiry (proposed, not labeled): pending stability
+Site: Aether Bio Site A  Released by: QC  Date: 28-Nov-2024
+
+===PAGE 1===
+Attribute                 Result              Limit                 Disposition
+Appearance                Conforms            White to off-white    Pass
+Identification            Conforms            Corresponds           Pass
+Assay                     99.6% LC            95.0–105.0% LC        Pass
+DP-A                      0.06%               NMT 0.20%             Pass
+Any unspecified           <0.05%              NMT 0.10%             Pass
+Total degradation         0.09%               NMT 0.50%             Pass
+Dissolution (mean n=12)   94% in 30 min       Q = 80% in 30 min     Pass
+Water content             0.8%                NMT 2.0%              Pass
+Uniformity (AV)           4.1                 Meets USP <905>       Pass
+
+This batch is a primary stability batch (STP-DP-028). Results are the time-zero
+anchor for Stability Report R-4401. Do not use this CoA to support a 24-month
+expiry assignment.

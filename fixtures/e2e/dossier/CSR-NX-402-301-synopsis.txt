@@ -1,0 +1,36 @@
+CLINICAL STUDY REPORT — SYNOPSIS
+Study ID: NX-402-301
+Title: A randomized, double-blind, Phase 3 study of nexoratinib versus docetaxel
+in previously treated MET exon 14 skipping NSCLC
+Sponsor: Aether Bio  Version 1.0  03-May-2026  EudraCT/IND cross-ref: on file
+
+===PAGE 1===
+1. Study identifiers
+Protocol NX-402-301 Amendment 3. CSR study ID NX-402-301 is the unique identifier
+for Module 5.3.5.1 and the STF. Randomized subjects: 428 (214 nexoratinib,
+214 docetaxel).
+
+2. Objectives
+Primary: compare progression-free survival (PFS) per BICR.
+Key secondary: overall survival, ORR, duration of response, safety.
+
+3. Dose regimen
+Nexoratinib 150 mg orally twice daily with food, continuous 21-day cycles.
+Docetaxel 75 mg/m2 IV every 21 days. This dose shall be used in Module 2.5.
+
+===PAGE 2===
+4. Efficacy results (primary)
+Median PFS: 7.8 months (nexoratinib) vs 4.1 months (docetaxel).
+Hazard ratio 0.61 (95% CI 0.49–0.76); p < 0.001 (stratified log-rank).
+ORR 38% vs 14%. No overall-survival claim is made in this synopsis pending
+the final OS analysis (events 47% of planned).
+
+5. Safety
+Treatment-emergent adverse events Grade ≥3: 46% nexoratinib vs 61% docetaxel.
+Most common nexoratinib events: peripheral edema (31%), nausea (22%),
+increased creatinine (14%). No new safety signal beyond the Phase 2 program.
+
+6. Conclusion
+Study NX-402-301 met its primary PFS endpoint. The recommended dose for
+labeling discussion is 150 mg twice daily with food. Module 2.5 shall not
+introduce efficacy claims absent from this synopsis or the CSR tables.

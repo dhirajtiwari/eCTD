@@ -1,0 +1,19 @@
+NONCLINICAL STUDY REPORT TOX-RPT-19
+13-week oral repeat-dose toxicity study of nexoratinib in the rat
+Study ID: TOX-2024-19  GLP: Yes  Version 1.0  18-Sep-2025
+
+===PAGE 1===
+1. Design
+Wistar rats (10/sex/group) received nexoratinib by oral gavage at 0, 10, 30, or
+100 mg/kg/day for 13 weeks with a 4-week recovery. Vehicle: 0.5% HPMC.
+
+2. Findings
+NOAEL is 30 mg/kg/day. At 100 mg/kg/day, reversible decreases in body-weight
+gain and mild hepatocellular hypertrophy were observed. No test-article-related
+deaths. TK showed approximately dose-proportional AUC.
+
+===PAGE 2===
+3. Conclusion for Module 4.2.3
+The 13-week rat NOAEL of 30 mg/kg/day provides a margin versus the human
+150 mg BID regimen as calculated in the nonclinical overview. Do not invent
+additional species or recovery findings not listed in this report.

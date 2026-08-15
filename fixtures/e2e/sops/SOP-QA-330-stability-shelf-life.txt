@@ -1,0 +1,35 @@
+CONTROLLED DOCUMENT — Aether Bio Quality System
+SOP-QA-330  Stability sampling, data freeze, and shelf-life claims
+Version 2.3  Effective 2026-01-15  Owner: Quality Assurance
+Classification: GxP / Restricted
+
+===PAGE 1===
+1. Purpose
+Define sampling, data freeze, and language rules for shelf-life justification in
+3.2.P.8 / 3.2.S.7 and related QOS text.
+
+2. Sampling
+Long-term sampling follows ICH Q1A(R2) plus a mandatory additional 9-month pull.
+Accelerated pulls are 0, 3, and 6 months. Photostability follows ICH Q1B confirmatory.
+
+3. Data freeze
+For each eCTD sequence the stability data room is frozen. Subsequent LIMS updates
+do not change the frozen snapshot. Regeneration of a leaf shall cite the frozen
+report version (example: R-4401 v1.0), not a later unofficial export.
+
+===PAGE 2===
+4. Shelf-life claims (shall)
+A 24-month shelf-life claim requires a completed 24-month long-term pull on the
+primary batches in the commercial container-closure. Eighteen-month data support
+continued monitoring only.
+
+Do not auto-resolve conflicts with newer ICH Q1 drafts. Route divergence to QA
+change control. SOP-QA-330 is stricter than ICH Q1A(R2) on the 9-month pull and
+on the 24-month evidence rule.
+
+5. Narrative prohibitions
+Authors shall not write "the data support a 24-month shelf life" unless the
+24-month pull table is in the frozen snapshot. Abstention is required otherwise.
+
+6. References
+ICH Q1A(R2); ICH Q1B; SOP-REG-044.

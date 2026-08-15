@@ -115,6 +115,26 @@ src/lib/store/     memory store
 docs/              specs, standards, current state
 ```
 
+## Persistence, dependencies, and grade
+
+This is a **demo / engineering scaffold**, not an enterprise-grade GxP platform.
+
+| Layer | What exists today | What enterprise systems use |
+|---|---|---|
+| **System of record** | In-memory singleton `src/lib/store/memory-store.ts` | Postgres / Oracle + WORM audit store |
+| **Durability** | Optional `.data/store.json` (gitignored) written on each mutate | WAL, backups, PITR, regional replicas |
+| **Objects / files** | Document *text* lives in the JSON store; no blob store | S3 / Azure Blob + virus scan + checksum |
+| **AuthN/Z** | Sidebar “Act as role” demo personas (`src/lib/users.ts`) | SSO (SAML/OIDC), RBAC + ABAC, MFA e-sign |
+| **Queue / jobs** | Synchronous request path (LangGraph inside the API route) | Queue + workers for crawl, generate, publish |
+| **Search / retrieval** | In-process keyword score over allow-listed excerpts | OpenSearch / vector index over versioned EDMS |
+| **Integrations** | None (no Veeva, LIMS, ESG) | RIM, QMS, EDMS, LIMS, gateway adapters |
+| **Observability** | `console.error` + audit event array | OpenTelemetry, SIEM, model telemetry |
+| **Validation** | Structural ZIP/XML demo | Agency-certified eCTD validator |
+
+**Runtime dependencies** (see `package.json`): Next.js 16, React 19, TypeScript, Tailwind 4, LangGraph / LangChain / OpenAI, `docx`, `pdf-lib`, `jszip`, Zod, Lucide. There is no database driver, no Redis, no object-store SDK, no auth library.
+
+**Data flow:** UI → `/api/*` route handlers → `src/lib/services/*` → `store` (RAM + `.data/store.json`). Seed data: `src/lib/data/mock.ts`, `sops.ts`, `ha-standards-catalog.ts`. Realistic test documents: `fixtures/e2e/`.
+
 ## Original specifications
 
 - `eCTD-Agentic-AI-Platform-Feature-Spec.md` — target feature IDs (M1/M2/CC/ARC)  

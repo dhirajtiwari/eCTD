@@ -9,6 +9,7 @@ import type {
 import { tocLeaves as tocTemplate } from "@/lib/data/mock";
 import { recordAudit } from "./audit";
 import { sectionModule } from "@/lib/section-meta";
+import { splitPagedText } from "@/lib/paged-text";
 
 function uid(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -124,17 +125,18 @@ export function uploadDossierDocument(input: {
   };
   store.dossierDocs = [doc, ...store.dossierDocs];
 
+  const paged = splitPagedText(doc.excerpt);
   const asSource: SourceDocument = {
     id: doc.id,
     title: `${doc.title} [${input.programId}]`,
     type: doc.type,
     version: doc.version,
-    pages: 1,
+    pages: paged.pages,
     system: "EDMS",
     effectiveDate: doc.uploadedAt.slice(0, 10),
-    excerpt: doc.excerpt,
-    fullText: doc.excerpt,
-    pagesContent: [{ page: 1, text: doc.excerpt, charOffset: 0 }],
+    excerpt: paged.excerpt,
+    fullText: paged.fullText,
+    pagesContent: paged.pagesContent,
   };
   store.sources = [asSource, ...store.sources.filter((s) => s.id !== doc.id)];
 

@@ -1,0 +1,44 @@
+CONTROLLED DOCUMENT — Aether Bio Quality System
+SOP-REG-044  CMC narrative authoring and specification consistency
+Version 4.1  Effective 2026-03-01  Owner: Regulatory CMC
+Supersedes SOP-REG-044 v4.0  Classification: GxP / Restricted
+
+===PAGE 1===
+1. Purpose
+This SOP governs authoring of ICH M4Q Module 3 narratives and the Quality Overall Summary
+(Module 2.3) for commercial and investigational submissions.
+
+2. Scope
+Applies to 3.2.S, 3.2.P, and 2.3 leaves for NDA, BLA, ANDA, MAA, and variations.
+
+3. Definitions
+Data-room snapshot: the versioned set of CoA, specification, protocol, and study reports
+frozen for a named eCTD sequence. Authors shall not pull live LIMS values after freeze.
+
+===PAGE 2===
+4. Procedure
+4.1 Numeric consistency
+Every assay, impurity, dissolution, water-content, and shelf-life number in a Module 3
+narrative shall match the approved specification table or the cited study report exactly.
+Transcription from memory is prohibited.
+
+4.2 Specification identity
+The specification identifier and version (example: SPEC-DP-NX402 v3.0) shall appear on
+first use in 3.2.P.5.1 and in 2.3. Acceptance criteria shall be copied verbatim.
+
+4.3 Shelf-life language
+Shelf-life claims shall not exceed the duration supported by the current long-term
+stability data-room snapshot. When internal sampling is stricter than ICH Q1A(R2),
+cite both this SOP and ICH Q1A(R2). Do not interpolate a 24-month claim from 18-month data.
+
+4.4 Cross-references
+Module 2.3 shall not introduce quality claims absent from Module 3. Cross-links to
+3.2.P.5.1 and 3.2.P.8 are mandatory when those leaves exist.
+
+===PAGE 3===
+5. Records
+Authoring events shall record SOP-REG-044 version, data-room snapshot ID, and sequence
+number. Prior versions remain available for inspection reconstruction.
+
+6. References
+ICH M4Q(R1); ICH Q1A(R2); ICH Q6A; company SOP-QA-330.

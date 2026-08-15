@@ -136,8 +136,12 @@ function draftSummaries(
       isAi: true,
       confidence: isClinical ? "medium" : "high",
       content: isClinical
-        ? "The clinical development program for nexoratinib in relapsed/refractory NSCLC is anchored by pivotal study NX-401-301. The primary endpoint of progression-free survival was met (HR 0.72; 95% CI 0.58–0.89). The recommended dose regimen supported by the CSR is 150 mg twice daily with food."
-        : "The Quality Overall Summary consolidates Module 3 findings for nexoratinib drug substance and drug product. Manufacturing, control strategy, and stability conclusions are limited to claims present in the detailed quality documentation; no new numeric claims are introduced here.",
+        ? retrieval.find((r) => r.source.id.startsWith("ddoc"))
+          ? `Clinical overview grounded in ${retrieval[0].source.title}: ${retrieval[0].snippet.slice(0, 400)}`
+          : "The clinical development program for nexoratinib in relapsed/refractory NSCLC is anchored by pivotal study NX-401-301. The primary endpoint of progression-free survival was met (HR 0.72; 95% CI 0.58–0.89). The recommended dose regimen supported by the CSR is 150 mg twice daily with food."
+        : retrieval.find((r) => r.source.id.startsWith("ddoc"))
+          ? `Quality summary grounded in ${retrieval[0].source.title}: ${retrieval[0].snippet.slice(0, 400)}`
+          : "The Quality Overall Summary consolidates Module 3 findings for nexoratinib drug substance and drug product. Manufacturing, control strategy, and stability conclusions are limited to claims present in the detailed quality documentation; no new numeric claims are introduced here.",
       provenance: [
         prov({
           ctdSection: sectionId,
@@ -217,7 +221,9 @@ function draftClinical(
       confidence: isIss ? "medium" : "high",
       content: isIss
         ? "Integrated analyses of efficacy (ISE) and safety (ISS) pool controlled studies supporting the indication. Individual study-level results in 5.3.5.1 remain the source of truth for study-specific claims."
-        : "Study NX-401-301 is a Phase 3 randomized, double-blind, controlled trial. The primary endpoint of progression-free survival was statistically significant (HR 0.72). Safety findings were consistent with the known class profile; no new safety signals were identified in the CSR synopsis.",
+        : retrieval.find((r) => r.source.id.startsWith("ddoc"))
+          ? `Study narrative grounded in ${retrieval[0].source.title}: ${retrieval[0].snippet.slice(0, 400)}`
+          : "Study NX-401-301 is a Phase 3 randomized, double-blind, controlled trial. The primary endpoint of progression-free survival was statistically significant (HR 0.72). Safety findings were consistent with the known class profile; no new safety signals were identified in the CSR synopsis.",
       provenance: [
         prov({
           ctdSection: sectionId,
@@ -289,8 +295,9 @@ function draftNonclinical(
         type: "narrative",
         isAi: true,
         confidence: "high",
-        content:
-          "Repeat-dose toxicology studies in rat and dog (26-week) support the proposed clinical exposure. The NOAEL provides adequate safety margins relative to the recommended human dose. No unexpected target organs of toxicity were identified.",
+        content: retrieval.find((r) => r.source.id.startsWith("ddoc"))
+          ? `Nonclinical narrative grounded in ${retrieval[0].source.title}: ${retrieval[0].snippet.slice(0, 400)}`
+          : "Repeat-dose toxicology studies in rat and dog (26-week) support the proposed clinical exposure. The NOAEL provides adequate safety margins relative to the recommended human dose. No unexpected target organs of toxicity were identified.",
         provenance: [
           prov({
             ctdSection: sectionId,

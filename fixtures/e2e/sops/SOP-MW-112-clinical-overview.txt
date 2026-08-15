@@ -1,0 +1,29 @@
+CONTROLLED DOCUMENT — Aether Bio Quality System
+SOP-MW-112  Module 2.5 clinical overview source hierarchy
+Version 1.6  Effective 2026-02-01  Owner: Medical Writing
+Classification: GxP / Restricted
+
+===PAGE 1===
+1. Purpose
+Ensure Module 2.5 does not introduce efficacy or safety claims absent from Module 5.
+
+2. Source hierarchy (shall)
+Primary: CSR synopsis and statistical tables for the pivotal study.
+Secondary: ISS/ISE only when those reports are in the data room.
+Tertiary: approved labeling text, never draft marketing copy.
+
+3. Study identity
+The CSR study ID (example: NX-402-301) shall appear in the first paragraph of 2.5
+and in 5.3.5.1. Dose regimen in the overview must match the CSR synopsis exactly.
+
+===PAGE 2===
+4. Numeric claims
+Hazard ratios, confidence intervals, p-values, and subject counts shall be copied
+from the CSR and cited. Rounding rules: HR to two decimals; CI as published.
+
+5. Prohibitions
+Do not upgrade a secondary endpoint to a primary claim.
+Do not reconcile a labeling dose against the CSR by silent edit; flag the conflict.
+
+6. References
+ICH E3; ICH M4E(R2); ICH E9.

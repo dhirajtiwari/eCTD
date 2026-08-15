@@ -1,0 +1,93 @@
+{
+  "program": {
+    "code": "NX-402",
+    "name": "Nexoratinib 50 mg film-coated tablets — original NDA",
+    "molecule": "nexoratinib",
+    "indication": "previously treated locally advanced or metastatic NSCLC with MET exon 14 skipping",
+    "submissionType": "Original NDA",
+    "regions": ["FDA"],
+    "studyId": "NX-402-301",
+    "dueDate": "2026-12-15",
+    "plannedSubmitDate": "2026-11-20",
+    "ectdVersion": "4.0",
+    "focusModule": 3,
+    "owner": "Sarah Chen"
+  },
+  "sops": [
+    {
+      "file": "sops/SOP-REG-044-cmc-authoring.txt",
+      "code": "SOP-REG-044",
+      "title": "CMC narrative authoring and specification consistency",
+      "version": "4.1",
+      "ownerFunction": "Regulatory CMC",
+      "ctdSections": ["3.2.P.5.1", "3.2.P.8", "2.3"]
+    },
+    {
+      "file": "sops/SOP-QA-330-stability-shelf-life.txt",
+      "code": "SOP-QA-330",
+      "title": "Stability sampling, data freeze, and shelf-life claims",
+      "version": "2.3",
+      "ownerFunction": "Quality Assurance",
+      "ctdSections": ["3.2.P.8", "3.2.S.7"]
+    },
+    {
+      "file": "sops/SOP-MW-112-clinical-overview.txt",
+      "code": "SOP-MW-112",
+      "title": "Module 2.5 clinical overview source hierarchy",
+      "version": "1.6",
+      "ownerFunction": "Medical Writing",
+      "ctdSections": ["2.5", "5.3.5.1", "5.3.5.3"]
+    }
+  ],
+  "documents": [
+    {
+      "file": "dossier/STP-DP-028-stability-protocol.txt",
+      "title": "Stability Protocol STP-DP-028",
+      "type": "Protocol",
+      "version": "2.0",
+      "ctdSections": ["3.2.P.8"]
+    },
+    {
+      "file": "dossier/R-4401-stability-report.txt",
+      "title": "Stability Report R-4401",
+      "type": "Stability Report",
+      "version": "1.0",
+      "ctdSections": ["3.2.P.8", "2.3"]
+    },
+    {
+      "file": "dossier/SPEC-DP-NX402-specification.txt",
+      "title": "Drug Product Specification SPEC-DP-NX402",
+      "type": "Specification",
+      "version": "3.0",
+      "ctdSections": ["3.2.P.5.1", "2.3"]
+    },
+    {
+      "file": "dossier/COA-DP-2401.txt",
+      "title": "Certificate of Analysis COA-DP-2401",
+      "type": "CoA",
+      "version": "1.0",
+      "ctdSections": ["3.2.P.5.1"]
+    },
+    {
+      "file": "dossier/CSR-NX-402-301-synopsis.txt",
+      "title": "CSR Synopsis NX-402-301",
+      "type": "CSR",
+      "version": "1.0",
+      "ctdSections": ["5.3.5.1", "2.5"]
+    },
+    {
+      "file": "dossier/TOX-RPT-19-13week.txt",
+      "title": "13-Week Oral Toxicity Report TOX-RPT-19",
+      "type": "Nonclinical Report",
+      "version": "1.0",
+      "ctdSections": ["4.2.3"]
+    },
+    {
+      "file": "dossier/APP-NX402-cover-narrative.txt",
+      "title": "Application cover narrative NX-402",
+      "type": "Administrative",
+      "version": "1.0",
+      "ctdSections": ["1.2"]
+    }
+  ]
+}

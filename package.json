@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:e2e": "node scripts/e2e-dossier-flow.mjs",
+    "test:e2e:realistic": "node scripts/e2e-realistic-dossier.mjs",
     "screenshots": "node scripts/capture-ui-screenshots.mjs"
   },
   "dependencies": {

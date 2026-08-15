@@ -33,9 +33,20 @@ export function draftCmcSection(
 ): CmcDraftResult {
   const sourcesUsed = retrieval.map((r) => r.source.id);
   const abstentions: string[] = [];
-  const stab = retrieval.find((r) => r.source.id === "R-2291");
-  const protocol = retrieval.find((r) => r.source.id === "STP-DP-019");
+  const dossierLead =
+    retrieval.find((r) => r.source.id.startsWith("ddoc")) ??
+    retrieval.find((r) => r.score >= 0.89);
+  const stab =
+    retrieval.find((r) => r.source.id === "R-2291") ?? dossierLead;
+  const protocol =
+    retrieval.find((r) => r.source.id === "STP-DP-019") ??
+    retrieval.find((r) => /protocol/i.test(r.source.title + r.source.type)) ??
+    dossierLead;
   const lims = retrieval.find((r) => r.source.id === "LIMS-STAB-4421");
+  const leadBlob = `${dossierLead?.source.title ?? ""} ${
+    dossierLead?.source.excerpt ?? dossierLead?.snippet ?? ""
+  }`;
+  const usesDossier = Boolean(dossierLead?.source.id.startsWith("ddoc"));
 
   // Detect insufficient support for 24-month claim from source text
   const supports24 =
@@ -64,7 +75,11 @@ export function draftCmcSection(
       confidence: "high",
       content: focusPhoto
         ? "Photostability testing was performed in accordance with ICH Q1B confirmatory conditions. No significant change was observed in appearance, assay, or impurity profile; results support the proposed secondary packaging configuration."
-        : "The drug product, nexoratinib 50 mg film-coated tablets, was placed on stability under long-term (25 °C/60% RH) and accelerated (40 °C/75% RH) conditions in accordance with ICH Q1A(R2). Primary batches DP-2301, DP-2302, and DP-2303 were packaged in the commercial HDPE bottle with child-resistant closure and desiccant.",
+        : usesDossier
+          ? `The drug product was placed on stability as described in ${dossierLead?.source.title}. ${String(
+              dossierLead?.snippet ?? leadBlob
+            ).slice(0, 420)}`
+          : "The drug product, nexoratinib 50 mg film-coated tablets, was placed on stability under long-term (25 °C/60% RH) and accelerated (40 °C/75% RH) conditions in accordance with ICH Q1A(R2). Primary batches DP-2301, DP-2302, and DP-2303 were packaged in the commercial HDPE bottle with child-resistant closure and desiccant.",
       provenance: [
         prov({
           ctdSection: sectionId,

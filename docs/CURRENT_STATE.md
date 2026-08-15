@@ -131,10 +131,12 @@ ZIP shape:
 
 ## 7. Data & persistence
 
-- **Store:** `src/lib/store/memory-store.ts` — in-memory singleton  
-- **Optional durability:** `.data/store.json` (gitignored pattern for local)  
+- **Store:** `src/lib/store/memory-store.ts` — in-memory singleton (process RAM)  
+- **Optional durability:** `.data/store.json` (gitignored) snapshot on mutate; lost if the file is deleted  
 - **Seed data:** `src/lib/data/mock.ts` programs, TOC, requirements, sources, reviews  
+- **Realistic fixtures:** `fixtures/e2e/` — multi-page SOPs + NX-402 dossier sources (`npm run test:e2e:realistic`)  
 - **Roles:** `src/lib/users.ts` + sidebar “Act as” for demo personas  
+- **Not present:** Postgres, S3, Redis, SSO, job queue, certified validator  
 
 ---
 

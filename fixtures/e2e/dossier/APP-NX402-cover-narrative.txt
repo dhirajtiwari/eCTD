@@ -1,0 +1,16 @@
+APPLICATION COVER NARRATIVE — NX-402
+Original New Drug Application  nexoratinib 50 mg film-coated tablets
+Applicant: Aether Bio, Inc.  Sequence: 0001  eCTD version: 4.0
+Application type: 505(b)(1) NDA  Proposed indication: MET exon 14 skipping NSCLC
+
+===PAGE 1===
+Please find enclosed the original New Drug Application for nexoratinib 50 mg
+film-coated tablets, sequence 0001. This sequence contains Modules 1–5 in eCTD
+v4.0 format for the FDA Electronic Submissions Gateway.
+
+Pivotal clinical evidence is study NX-402-301. Quality evidence includes
+specification SPEC-DP-NX402 v3.0 and stability report R-4401 v1.0 (18-month
+long-term data). The applicant requests priority review.
+
+Administrative identifiers are bound to this dossier only and shall not be
+reused for a different application number.
