@@ -1,0 +1,176 @@
+# Current Application State — Aether eCTD Platform
+
+**As of:** 2026-08-15 (post push `0b51dd7` + documentation refresh)  
+**Repo:** https://github.com/dhirajtiwari/eCTD  
+**Runtime:** Next.js 16 App Router · React 19 · TypeScript · Tailwind 4  
+
+This document is the **source of truth for what is implemented today** (demo/scaffold). It does not claim production GxP validation or agency-certified eCTD tooling.
+
+---
+
+## 1. Product summary
+
+Two product modules + cross-cutting controls, as specified in the handoff:
+
+| Module | Intent | Implementation status |
+|---|---|---|
+| **Module 1** — Guidelines & requirements | Ingest guidance/SOPs → structured requirements → knowledge graph / query | **UI + mock/API scaffold** (sources, requirements list, NL query, change feed, checklist gaps) — not live agency crawlers |
+| **Module 2** — Dossier drafting & assembly | Agentic draft → review → publish | **Core demo path working**: LLM draft, provenance, multi-tier review, e-sign gate, validation, leaf export, ZIP package |
+| **Cross-cutting** | Grounding, audit, multi-region, portfolio | Provenance + audit + CoU registry + portfolio dashboard **demoed**; multi-tenant/Part 11 MFA not production-grade |
+
+---
+
+## 2. Screens (UI routes)
+
+| Route | Screen | Key capabilities live today |
+|---|---|---|
+| `/` | Portfolio Dashboard | Programs, readiness meters, intel feed, commitments |
+| `/programs/[programId]` | Content Plan / TOC | ICH-style leaves, status, owners, links to draft/validate |
+| `/drafting/[sectionId]` | Drafting Workspace | 3-pane: sources (highlight) · editor · citation map/agents; Generate; Edit/Save; Submit review; **DOCX/PDF leaf download** |
+| `/review` | Review Queue | Approve / reject / escalate; multi-tier advance; signatory e-sign |
+| `/validation/[programId]` | Validation & Publishing | Validate, CV keywords, remediate, assemble, **wire hyperlinks**, **dossier TOC PDF**, **eCTD ZIP** |
+| `/lifecycle/[programId]` | Lifecycle preview | Cumulative / sequence archive style views |
+| `/requirements` | Requirement Explorer | Requirement units + **NL knowledge query** (LLM if key set) |
+| `/guidelines` | Guideline Change Feed | Change cards, connector toggles, crawl/notify demo |
+| `/audit` | Audit / Evidence | Event stream, inspection pack export |
+| `/governance` | Model governance | CoU registry, generation events, policy copy |
+| ⌘K | Command palette | Jump to screens / actions |
+
+**Design system:** Ink/Paper/Verified/Pending/Flagged palette · Space Grotesk + Inter + IBM Plex Mono · Provenance chips · density-first instrument layout (see UX spec + screenshots under `docs/ui-reference-screenshots/`).
+
+---
+
+## 3. Agentic AI / LLM
+
+| Piece | Location | Behavior |
+|---|---|---|
+| LangGraph pipeline | `src/lib/ai/langgraph-pipeline.ts` | `plan → retrieve → draft → verify` |
+| OpenAI | `src/lib/ai/config.ts` | Default **`gpt-4o-mini`** via `OPENAI_API_KEY` / `OPENAI_MODEL` |
+| Structured draft | `src/lib/ai/schemas.ts` | Markdown paragraphs + **verbatim quotes** for provenance |
+| Critic | same pipeline | Independent LLM verification; can flag unsupported claims |
+| Fallback | `orchestrator.ts` + `specialists.ts` / `cmc-agent.ts` | Deterministic templates if no API key or LLM error |
+| Grounding | retrieval allow-list | EDMS/QMS/LIMS/… only — no open web |
+
+**Human gate:** content cannot become `final` without signatory e-sign with meaning (M2-25 / CC-07). AI drafts stay editable / reviewable.
+
+---
+
+## 4. Provenance & traceability
+
+| Capability | Implementation |
+|---|---|
+| Provenance fields | `snippet`, `claimText`, `page`, `charStart`/`charEnd`, `matchScore`, `blockId` |
+| Source pages | `src/lib/data/source-pages.ts` multi-page bodies |
+| Resolver | `src/lib/provenance-core.ts` (client-safe) + `services/provenance.ts` (server/store) |
+| Citation map | Right rail on drafting — claim → source quote |
+| Source highlight | Left pane + **Source overlay** modal (amber span, page tabs) |
+| Export appendix | DOCX/PDF leaf §5 lists citations |
+
+---
+
+## 5. Export & packaging
+
+| Deliverable | How | Notes |
+|---|---|---|
+| **DOCX leaf** | Drafting toolbar or `GET /api/export/section/:id?format=docx` | Authoring intermediate; US Letter; TOC bookmarks; provenance section |
+| **PDF leaf** | Drafting toolbar or `?format=pdf` | US Letter; standard fonts; draft banner unless `final`; provenance + eCTD notes |
+| **Dossier TOC PDF** | Validation or `GET /api/export/dossier-toc/:programId` | All leaves + hyperlink matrix |
+| **eCTD ZIP** | Validation **Download eCTD ZIP** or `GET /api/export/package/:programId` | Folder tree with backbone XML, `m1–m5` PDFs (content or stub), `util/*` |
+| **Wire hyperlinks** | Validation button / `action: wire-hyperlinks` | Fills `relativeHref` on edges; JSON in ZIP |
+
+**Standards doc:** `docs/ECTD_DOCUMENT_STANDARDS.md`  
+**Important:** ZIP/XML are **structural demos**, not agency-certified validators.
+
+ZIP shape:
+
+```
+{APP}/seq{NNNN}/
+  index.xml | submission.xml
+  us/us-regional.xml
+  util/dossier-toc.pdf
+  util/hyperlinks.json
+  util/manifest.json
+  util/readme.txt
+  m1/… m5/*.pdf
+  m5/stf-….xml
+```
+
+---
+
+## 6. API surface (complete)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/programs` | Portfolio (`?summary=1`) |
+| GET | `/api/programs/:id` | Content plan + commitments |
+| GET/PUT | `/api/drafts/:sectionId` | Load draft / save human edits (+ citations) |
+| POST | `/api/drafts/:sectionId/generate` | LangGraph LLM generate |
+| POST | `/api/drafts/:sectionId/submit-review` | Enter review chain |
+| GET/POST | `/api/review` | List; approve/reject/escalate/esign/comment |
+| GET/POST | `/api/requirements` | Requirements; crawl/notify |
+| POST | `/api/requirements/query` | NL KB query |
+| GET/POST | `/api/validation/:programId` | validate, assemble, download meta, gateway-export, remediate, keywords, wire-hyperlinks |
+| GET | `/api/export/section/:sectionId` | `format=pdf\|docx` binary download |
+| GET | `/api/export/dossier-toc/:programId` | Comprehensive TOC PDF |
+| GET | `/api/export/package/:programId` | Full eCTD ZIP binary |
+| GET | `/api/audit` | Events; inspection pack |
+| GET | `/api/agents/activity` | Agent rail |
+| GET | `/api/sources/:id` | Source + optional highlight params |
+| GET/POST | `/api/governance` | CoU / generation events |
+| GET/POST | `/api/lifecycle/:programId` | Lifecycle / cumulative |
+| POST | `/api/system/reset` | Reset demo store |
+
+---
+
+## 7. Data & persistence
+
+- **Store:** `src/lib/store/memory-store.ts` — in-memory singleton  
+- **Optional durability:** `.data/store.json` (gitignored pattern for local)  
+- **Seed data:** `src/lib/data/mock.ts` programs, TOC, requirements, sources, reviews  
+- **Roles:** `src/lib/users.ts` + sidebar “Act as” for demo personas  
+
+---
+
+## 8. What is **not** production-ready (gaps still open)
+
+From `GAP_ANALYSIS.md` and implementation reality:
+
+- Live FDA/EMA/ICH connectors and scheduled crawl (demo only)  
+- Real RIM/LIMS/EDC bidirectional integrations  
+- Agency-certified eCTD validation engines  
+- True PDF font embedding suite / PDF/A / production hyperlink integrity in Acrobat  
+- Part 11 MFA e-sign, immutable WORM audit store, CSV/CSA packages  
+- Multi-tenant ABAC, air-gap deploy, full IDMP/SPOR  
+- Specialist agents for all domains fully LLM-parity (CMC path strongest)  
+
+---
+
+## 9. Local setup
+
+```bash
+git clone https://github.com/dhirajtiwari/eCTD.git
+cd eCTD
+cp .env.example .env.local   # set OPENAI_API_KEY
+npm install
+npm run dev                  # http://localhost:3000
+```
+
+**Secrets:** never commit `.env.local` (gitignored). Rotate any key that was pasted into chat.
+
+---
+
+## 10. Document map
+
+| Document | Role |
+|---|---|
+| **This file (`CURRENT_STATE.md`)** | What the app does **now** |
+| `README.md` | Quick start + routes + export how-to |
+| `ARCHITECTURE.md` | Layers + full API table |
+| `ECTD_DOCUMENT_STANDARDS.md` | FDA/ICH leaf & package rules for exporters |
+| `GAP_ANALYSIS.md` | Spec vs industry gaps |
+| `IMPLEMENTATION_PLAN.md` | Hardening backlog / acceptance |
+| `eCTD-Agentic-AI-Platform-Feature-Spec.md` | Original engineering handoff (**as-is requirements**) |
+| `eCTD-Agentic-AI-Platform-UX-UI-Design.md` | Original UX handoff (**as-is**) |
+| `ui-reference-screenshots/` | Visual reference pack |
+
+Original feature/UX specs describe **target product scope**. This file describes **implemented demo scope**. Use both: specs for roadmap, CURRENT_STATE for engineering handoff of the running app.

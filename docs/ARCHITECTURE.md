@@ -1,59 +1,116 @@
 # Architecture — Aether eCTD Platform
 
+**Living architecture for the running app.** See also `CURRENT_STATE.md` for product-level status.
+
 ## Layers
 
 ```
-UI (App Router pages)
+UI (App Router pages + command palette)
   → REST API (/api/*)
-    → Domain services
-      → Agent orchestration (ARC-01..06)
-      → In-memory store (demo) / future validated DB
+    → Domain services (drafts, review, validation, export, package-builder, provenance)
+      → LangGraph agent pipeline (OpenAI) + deterministic publishing
+      → In-memory store (+ optional .data/store.json snapshot)
 ```
+
+## UI routes
+
+| Path | Module |
+|---|---|
+| `/` | Portfolio dashboard |
+| `/programs/[programId]` | Content plan / TOC |
+| `/drafting/[sectionId]` | Drafting workspace (provenance overlay, export buttons) |
+| `/review` | Multi-tier review + e-sign |
+| `/validation/[programId]` | Validation, assemble, hyperlinks, ZIP / TOC |
+| `/lifecycle/[programId]` | Sequence / cumulative preview |
+| `/requirements` | Requirement explorer + NL query |
+| `/guidelines` | Guideline change feed |
+| `/audit` | Immutable-style audit + inspection pack |
+| `/governance` | CoU registry + generation events |
 
 ## API surface
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/programs` | Portfolio list (`?summary=1` for KPIs + commitments + intel) |
-| GET | `/api/programs/:id` | Content plan + commitments (honors program id) |
-| GET | `/api/drafts/:sectionId` | Draft blocks, domain sources, finalization gate |
+| GET | `/api/programs/:id` | Content plan + commitments |
+| GET | `/api/drafts/:sectionId` | Draft blocks, sources, citations, finalization gate |
 | PUT | `/api/drafts/:sectionId` | Human edit save |
-| POST | `/api/drafts/:sectionId/generate` | Orchestrator → retrieval → multi-domain specialist → critic |
-| POST | `/api/drafts/:sectionId/submit-review` | Enter multi-tier review (`programId` optional) |
-| GET/POST | `/api/review` | List / approve (advances tier) / reject / escalate / esign / comment |
+| POST | `/api/drafts/:sectionId/generate` | LangGraph: plan → retrieve → LLM draft → LLM critic |
+| POST | `/api/drafts/:sectionId/submit-review` | Enter multi-tier review |
+| GET/POST | `/api/review` | List / approve / reject / escalate / esign / comment |
 | GET | `/api/requirements` | Requirement units, checklist, guideline changes |
 | POST | `/api/requirements` | `action: crawl \| notify` |
-| POST | `/api/requirements/query` | Grounded NL Q&A (M1-18) |
-| GET/POST | `/api/validation/:programId` | Validate / assemble / download / gateway-export |
+| POST | `/api/requirements/query` | Grounded NL Q&A (LLM if configured) |
+| GET/POST | `/api/validation/:programId` | validate, assemble, download meta, gateway-export, remediate, keywords, **wire-hyperlinks** |
+| GET | `/api/export/section/:sectionId` | Binary **PDF** or **DOCX** leaf (`?format=&programId=`) |
+| GET | `/api/export/dossier-toc/:programId` | Multi-leaf comprehensive TOC PDF |
+| GET | `/api/export/package/:programId` | Full **eCTD ZIP** (PDFs + XML + util/) |
+| GET | `/api/sources/:id` | Source document + optional highlight |
 | GET | `/api/audit` | Events; `?pack=1&entityId=` inspection export |
 | GET | `/api/agents/activity` | Live agent rail |
+| GET/POST | `/api/governance` | CoU registry / generation events |
+| GET/POST | `/api/lifecycle/:programId` | Lifecycle / cumulative views |
 | POST | `/api/system/reset` | Reset demo store to seed |
 
 ## Agent pipeline (generate) — LangGraph + OpenAI
 
-Implemented in `src/lib/ai/langgraph-pipeline.ts` (`StateGraph`):
+`src/lib/ai/langgraph-pipeline.ts` (`StateGraph`):
 
 1. **plan** — Orchestrator plans sequence (no substantive prose)  
-2. **retrieve** — Allow-listed sources only (EDMS, QMS, LIMS, …); no open web (ARC-02)  
-3. **draft** — Domain specialist via **ChatOpenAI** + structured output (FDA/ICH Markdown)  
-4. **critic** — Independent LLM verification agent (CC-06)  
-5. **Human gate** — multi-tier advance; `final` only via signatory e-sign with meaning (M2-25)  
-6. **Publishing agent** — still deterministic validation + backbone XML + leaf checksums (ARC-05)
+2. **retrieve** — Allow-listed sources only (ARC-02)  
+3. **draft** — Domain specialist via **ChatOpenAI** + structured output (quotes required)  
+4. **verify** — Independent LLM critic (CC-06); node name `verify` (not `critic` — channel collision)  
+5. **Human gate** — multi-tier review; `final` only via signatory e-sign with meaning (M2-25)  
+6. **Publishing** — deterministic validation + backbone + ZIP leaf PDFs (ARC-05)
 
-**Default model:** `gpt-4o-mini` (`OPENAI_MODEL` in `.env.local`)  
-**Fallback:** template specialists if API key missing or LLM errors  
+**Default model:** `gpt-4o-mini`  
+**Fallback:** template specialists if `OPENAI_API_KEY` missing or LLM errors  
 
-Store: in-memory singleton with optional `.data/store.json` snapshot for local restart continuity.
+## Provenance subsystem
+
+```
+LLM quote / template snippet
+  → resolveProvenance (char offsets, page, matchScore)
+  → DraftBlock.provenance[]
+  → UI: ProvenanceChip · CitationMap · SourceOverlay · HighlightedSourcePane
+  → Export appendix (DOCX/PDF)
+```
+
+Client-safe logic: `src/lib/provenance-core.ts` (no `fs`).  
+Server store access: `src/lib/services/provenance.ts`.
+
+## Export & package builder
+
+| Module | Role |
+|---|---|
+| `export-document.ts` | Single-leaf DOCX (`docx`) + PDF (`pdf-lib`, US Letter) |
+| `package-builder.ts` | Dossier TOC PDF, hyperlink wiring, **JSZip** eCTD tree |
+| `validation.ts` | Validation suite, assemble metadata package, gateway flag |
+| `publishing-extras.ts` | CV keywords, hyperlink graph, remediation |
 
 ## Grounding rules
 
-- Every AI narrative block requires provenance chips (CC-01/02)  
-- Tables bind to dataset IDs and render programmatically (CC-03)  
-- Insufficient support → abstention flag, not fluent guess (CC-04)  
-- All steps append to immutable audit stream (CC-11)
+- Every AI narrative block requires provenance (CC-01/02)  
+- Tables bind to datasets / programmatic render (CC-03)  
+- Insufficient support → abstention flag (CC-04)  
+- All generation/edit/approve steps append audit events (CC-11)  
+- PDF text sanitized to WinAnsi-safe glyphs for standard fonts  
+
+## Key source directories
+
+```
+src/app/           pages + API routes
+src/components/    layout, UI, provenance
+src/lib/ai/        LangGraph + prompts + schemas
+src/lib/services/  domain + agents + export + package
+src/lib/data/      mock seed + source pages + CoU
+src/lib/store/     memory store
+docs/              specs, standards, current state
+```
 
 ## Original specifications
 
-- `eCTD-Agentic-AI-Platform-Feature-Spec.md`  
-- `eCTD-Agentic-AI-Platform-UX-UI-Design.md`  
-- `GAP_ANALYSIS.md`  
+- `eCTD-Agentic-AI-Platform-Feature-Spec.md` — target feature IDs (M1/M2/CC/ARC)  
+- `eCTD-Agentic-AI-Platform-UX-UI-Design.md` — personas, IA, design system  
+- `GAP_ANALYSIS.md` — gaps vs practice  
+- `CURRENT_STATE.md` — **implemented** demo scope  
