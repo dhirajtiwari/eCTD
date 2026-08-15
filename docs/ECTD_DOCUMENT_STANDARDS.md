@@ -1,6 +1,8 @@
 # eCTD Leaf Document Standards (Export Target)
 
-Companion to the platform feature spec. Used by the export engine when generating **PDF** (submission leaf candidate) and **DOCX** (authoring intermediate).
+**Last reviewed:** 2026-08-15 against FDA TCG / Validation Criteria (Oct 2025), EMA EU eCTD v4.0 VC v1.1 (Mar 2026 / applicable Jul 2026), ICH M8 support package (Jul 2026).
+
+Companion to the platform feature spec. Used by the export engine when generating **PDF** (submission leaf candidate) and **DOCX** (authoring intermediate). Live catalog: `/standards` and `GET /api/standards`.
 
 ## 1. What agencies actually receive
 

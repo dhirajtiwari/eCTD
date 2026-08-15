@@ -87,6 +87,13 @@ const commands = [
     group: "Navigate",
   },
   {
+    id: "std",
+    label: "HA Standards Catalog",
+    href: "/standards",
+    icon: BookOpen,
+    group: "Navigate",
+  },
+  {
     id: "gov",
     label: "Governance & Model Control",
     href: "/governance",

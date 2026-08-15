@@ -263,7 +263,36 @@ async function main() {
   });
   assert("set lifecycle op", setLc.status === 200 && setLc.json.ok);
 
-  console.log("10. Page HTML");
+  console.log("10. HA standards catalog & v4 backbone");
+  const std = await req("GET", "/api/standards");
+  assert("standards catalog", std.status === 200 && std.json.authorities?.length >= 6);
+  assert(
+    "FDA v4 notes mention 2024-09-16",
+    (std.json.authorities || []).some(
+      (a) => a.authority === "FDA" && /2024-09-16/.test(a.ectd40Notes || "")
+    )
+  );
+  const fda = await req("GET", "/api/standards?region=FDA");
+  assert("standards by region", fda.status === 200 && fda.json.authority === "FDA");
+
+  const assembled = await req("POST", "/api/validation/prg-nx-401", {
+    action: "assemble",
+  });
+  assert(
+    "v4 backbone cites ICH CV package",
+    typeof assembled.json.backboneXml === "string" &&
+      assembled.json.backboneXml.includes("controlledVocabulary")
+  );
+
+  const tocRes = await fetch(`${BASE}/api/export/dossier-toc/prg-nx-401`);
+  assert("dossier TOC PDF", tocRes.status === 200);
+
+  const leafPdf = await fetch(
+    `${BASE}/api/export/section/3.2.P.8?format=pdf&programId=prg-nx-401`
+  );
+  assert("section PDF export", leafPdf.status === 200);
+
+  console.log("11. Page HTML");
   for (const p of [
     "/",
     "/review",
@@ -271,6 +300,7 @@ async function main() {
     "/audit",
     "/guidelines",
     "/governance",
+    "/standards",
     "/drafting/3.2.P.8",
     "/validation/prg-nx-401",
     "/programs/prg-nx-401",

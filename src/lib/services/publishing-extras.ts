@@ -11,9 +11,11 @@ import { recordAudit } from "./audit";
 import { sectionModule } from "@/lib/section-meta";
 
 export const ICH_CV_PACKAGE = {
-  name: "ICH-CV",
+  name: "ICH-eCTD-v4.0-CV",
   version: "1.0",
-  effectiveDate: "2026-01-15",
+  effectiveDate: "2025-02-21",
+  notes:
+    "Aligned to ICH eCTD v4.0 Controlled Vocabulary Package v1.0 (FDA date-support began 2025-02-21). Demo keyword subset only.",
   keywords: [
     "admin",
     "quality",
@@ -21,6 +23,8 @@ export const ICH_CV_PACKAGE = {
     "clinical",
     "labeling",
     "correspondence",
+    "study-report",
+    "dataset",
   ],
 };
 

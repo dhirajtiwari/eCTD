@@ -26,6 +26,7 @@ UI (App Router pages + command palette)
 | `/guidelines` | Guideline change feed |
 | `/audit` | Immutable-style audit + inspection pack |
 | `/governance` | CoU registry + generation events |
+| `/standards` | Health-authority eCTD standards catalog |
 
 ## API surface
 
@@ -50,6 +51,7 @@ UI (App Router pages + command palette)
 | GET | `/api/agents/activity` | Live agent rail |
 | GET/POST | `/api/governance` | CoU registry / generation events |
 | GET/POST | `/api/lifecycle/:programId` | Lifecycle / cumulative views |
+| GET | `/api/standards` | HA eCTD v3.2.2 / v4.0 catalog (`?region=`) |
 | POST | `/api/system/reset` | Reset demo store to seed |
 
 ## Agent pipeline (generate) — LangGraph + OpenAI

@@ -23,7 +23,7 @@
 ## Architecture decisions
 
 1. Keep in-memory store; add optional JSON file snapshot under `.data/` for restart continuity in local demos.  
-2. Specialist agents remain deterministic templates (GxP-demo safe) with provenance + abstention rules.  
+2. Specialist agents use LangGraph + OpenAI when `OPENAI_API_KEY` is set; deterministic templates remain the fallback.  
 3. Publishing agent remains non-LLM: builds `index.xml` / RPS skeleton + package JSON for download.  
 4. Review chain is fixed SOP order: author → qc → scientific → regulatory_lead → qa → signatory.
 
@@ -41,6 +41,15 @@
 Not a production filing system. Package XML is structural demo output for workflow validation, not agency-certified.
 
 ---
+
+## Phase 3 — HA catalog alignment (2026-08-15)
+
+| Phase | Deliverable | Acceptance |
+|---|---|---|
+| P3.1 | Versioned HA standards catalog | `/standards` + `/api/standards` list FDA/EMA/PMDA/HC/MHRA/TGA/Swissmedic with v4 dates |
+| P3.2 | Validation rule hooks | FDA-FC-01, EMA-VC-11, PMDA-V4-01, PATH-150, PDF-PAGE-01 emitted from catalog |
+| P3.3 | eCTD v4 backbone | submissionUnit + document UUID + ICH CV package pin + checksum-type |
+| P3.4 | Docs + E2E | Regulation review doc; e2e covers catalog, TOC PDF, section PDF |
 
 ## Phase 2 — Regulatory depth (2026-08-12)
 

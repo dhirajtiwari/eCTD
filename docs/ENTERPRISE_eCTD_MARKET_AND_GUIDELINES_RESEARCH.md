@@ -25,8 +25,8 @@ The **Electronic Common Technical Document (eCTD)** is the electronic implementa
 | Dimension | Legacy (dominant) | Next generation |
 |---|---|---|
 | Standard | eCTD **v3.2.2** (document-centric, `index.xml`) | eCTD **v4.0** (data-centric, HL7 RPS / controlled vocabularies) |
-| FDA | Mandatory eCTD for most apps; **v4.0 accepted** for new apps since **16 Sep 2024** | Forward compatibility still evolving; future **v4-only** window signaled (industry cites ~2029 planning horizon) |
-| EMA | eCTD via Gateway for CAP; **v3.2.2** primary | **Optional v4.0** CAP path from late **2025**; pilots continue into **2026**; mandatory horizon often cited **~2027** for CAP |
+| FDA | Mandatory eCTD for most apps; **v4.0 accepted** for new apps since **16 Sep 2024** | Forward compatibility **still not available**. FDA will give advance notice before v4-only. Validation criteria / M1 IG updates **20 Oct 2025**. |
+| EMA | eCTD via Gateway for CAP; **v3.2.2** still accepted | Optional new CAP MAA in v4.0 from **22 Dec 2025**. **EU Validation Criteria v1.1** (13 Mar 2026) applicable **15 Jul 2026**. Strongly recommended **Q1 2027**; mandatory new CAP MAA **Q1 2028** (EMA eSubmission). |
 | Industry tooling | Specialist publishers (LORENZ, EXTEDO) + RIM clouds (Veeva) | Unified RIM + continuous publishing + v4 CV/metadata discipline |
 
 ### 1.3 Implication for Aether
@@ -148,7 +148,8 @@ Industry practice:
 |---|---|
 | Scope | NDA, BLA, ANDA, IND, DMF, etc. via eCTD when required by guidance/catalog |
 | Gateway | **FDA ESG** (Electronic Submissions Gateway) account required |
-| Versions | **v3.2.2** and **v4.0** supported per Data Standards Catalog; v4 for **new** apps since Sep 2024; forward compatibility constraints apply |
+| Versions | **v3.2.2** and **v4.0** per Data Standards Catalog; v4 for **new** NDA/BLA/ANDA/IND/MF since **16 Sep 2024**. **No v3↔v4 forward compatibility** yet. |
+| Validation | eCTD Validation Criteria PDF **v4.5 dated 20 Oct 2025** (XLS removed). v4.0 criteria published separately. File Format Spec **v9.2**; ICH IG Package **v1.6**; CV Package **v1.0**. |
 | Module 1 | FDA-specific forms, labeling (SPL), regional XML |
 | Validation | FDA eCTD validation criteria; high/medium errors can block processing or trigger RTF risk |
 | Primary refs | FDA eCTD page, Technical Conformance Guide(s), Validation Criteria, Module 1 specs, ESG docs |
@@ -162,7 +163,7 @@ Industry practice:
 | Module 1 | EU Module 1, eAF / PLM portal evolution, language requirements |
 | Master data | **SPOR** (substances, products, organizations, referentials) — identity consistency is operationally critical |
 | IDMP | Product identification alignment for EU filings (strategic data model, not “optional chrome”) |
-| eCTD v4 | Optional CAP path from late 2025; pilots and updated validation criteria phased in **2026**; mandatory horizon often planned mid-decade |
+| eCTD v4 | Optional new CAP MAA from **22 Dec 2025**. **Validation Criteria v1.1** final 13 Mar 2026, **in force 15 Jul 2026**. **Recommended Q1 2027 / mandatory Q1 2028** for new CAP MAAs. CAP forward-compatibility **pilot since Mar 2026**. EU CV **v3** (Nov 2025). |
 | Procedures | CAP vs MRP/DCP/NP—CMDh best practices for eCTD in MRP/DCP |
 
 ### 4.3 Other major markets (enterprise multi-region)
@@ -170,7 +171,7 @@ Industry practice:
 | Authority | Notes for product design |
 |---|---|
 | **Health Canada** | eCTD mandatory for many transaction types; distinct validation rules; dossier-identifier conventions |
-| **PMDA (Japan)** | eCTD with Japan Module 1; v4 adoption path advancing |
+| **PMDA (Japan)** | **eCTD v4.0 mandatory 1 Apr 2026**. Japan Module 1 + **JP CV** required — US/EU M1 templates fail. |
 | **MHRA (UK)** | Post-Brexit divergence from pure EMA path; separate Module 1/process expectations |
 | **TGA (Australia)** | eCTD/NeeS history; regional requirements |
 | **Swissmedic** | Regional Module 1 and process |

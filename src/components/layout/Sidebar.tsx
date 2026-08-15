@@ -9,6 +9,7 @@ import {
   Package,
   GitBranch,
   BookOpen,
+  BookMarked,
   Shield,
   Scale,
   Settings2,
@@ -31,6 +32,7 @@ const nav = [
     items: [
       { href: "/guidelines", label: "Change Feed", icon: Scale },
       { href: "/requirements", label: "Requirement Explorer", icon: GitBranch },
+      { href: "/standards", label: "HA Standards Catalog", icon: BookMarked },
     ],
   },
   {

@@ -1,6 +1,6 @@
 # Current Application State — Aether eCTD Platform
 
-**As of:** 2026-08-15 (post push `0b51dd7` + documentation refresh)  
+**As of:** 2026-08-15 (HA catalog + v4 backbone refresh)  
 **Repo:** https://github.com/dhirajtiwari/eCTD  
 **Runtime:** Next.js 16 App Router · React 19 · TypeScript · Tailwind 4  
 
@@ -34,6 +34,7 @@ Two product modules + cross-cutting controls, as specified in the handoff:
 | `/guidelines` | Guideline Change Feed | Change cards, connector toggles, crawl/notify demo |
 | `/audit` | Audit / Evidence | Event stream, inspection pack export |
 | `/governance` | Model governance | CoU registry, generation events, policy copy |
+| `/standards` | HA Standards Catalog | Pinned FDA/EMA/ICH/PMDA/HC/MHRA/TGA/Swissmedic eCTD 3.2.2 vs 4.0 status |
 | ⌘K | Command palette | Jump to screens / actions |
 
 **Design system:** Ink/Paper/Verified/Pending/Flagged palette · Space Grotesk + Inter + IBM Plex Mono · Provenance chips · density-first instrument layout (see UX spec + screenshots under `docs/ui-reference-screenshots/`).
@@ -118,6 +119,7 @@ ZIP shape:
 | GET | `/api/sources/:id` | Source + optional highlight params |
 | GET/POST | `/api/governance` | CoU / generation events |
 | GET/POST | `/api/lifecycle/:programId` | Lifecycle / cumulative |
+| GET | `/api/standards` | Versioned HA eCTD catalog (`?region=FDA`) |
 | POST | `/api/system/reset` | Reset demo store |
 
 ---

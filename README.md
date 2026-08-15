@@ -27,6 +27,7 @@ npm run test:e2e             # API flow test (dev server must be running)
 |---|---|
 | **[`CURRENT_STATE.md`](docs/CURRENT_STATE.md)** | **Implemented app state** (screens, AI, export, APIs, gaps) |
 | **[`ENTERPRISE_eCTD_MARKET_AND_GUIDELINES_RESEARCH.md`](docs/ENTERPRISE_eCTD_MARKET_AND_GUIDELINES_RESEARCH.md)** | **Market + guidelines research** (global eCTD, v4.0, tools, enterprise roadmap) |
+| [`REGULATION_REVIEW_2026-08.md`](docs/REGULATION_REVIEW_2026-08.md) | Aug 2026 HA review log — what changed in app + docs |
 | [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, full API table, provenance & package builder |
 | [`ECTD_DOCUMENT_STANDARDS.md`](docs/ECTD_DOCUMENT_STANDARDS.md) | FDA/ICH leaf PDF rules + ZIP package layout |
 | [`GAP_ANALYSIS.md`](docs/GAP_ANALYSIS.md) | Spec vs 2026 regulatory practice gaps |
@@ -52,6 +53,7 @@ Original feature/UX specs describe the **full product vision**. `CURRENT_STATE.m
 | `/guidelines` | Guideline change feed |
 | `/audit` | Audit log / inspection pack |
 | `/governance` | Model CoU registry |
+| `/standards` | HA eCTD v3.2.2 / v4.0 catalog (FDA, EMA, PMDA, …) |
 
 ## Demo happy path
 

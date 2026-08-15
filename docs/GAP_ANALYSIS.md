@@ -1,6 +1,6 @@
 # Specification Gap Analysis — Agentic AI eCTD Platform
 
-**Date:** 2026-08-12  
+**Date:** 2026-08-12 (HA catalog refresh 2026-08-15 — see `REGULATION_REVIEW_2026-08.md`)  
 **Scope:** Functional gaps relative to regulatory practice, end-user needs, and 2025–2026 health-authority expectations. Complements the engineering handoff feature list (M1/M2/CC/ARC).
 
 ---

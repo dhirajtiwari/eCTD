@@ -11,7 +11,14 @@ import { sectionModule } from "@/lib/section-meta";
 import {
   getHyperlinkReport,
   keywordForLeaf,
+  ICH_CV_PACKAGE,
 } from "./publishing-extras";
+import {
+  HA_STANDARDS,
+  ICH_ECTD_V4,
+  PDF_TECHNICAL_BASELINE,
+  haForRegion,
+} from "@/lib/data/ha-standards-catalog";
 
 function checksum(input: string): string {
   return createHash("sha256").update(input).digest("hex").slice(0, 16);
@@ -136,6 +143,81 @@ export function runValidationSuite(programId: string): {
     category: "lifecycle",
   });
 
+  // Path length (FDA TCG ~150)
+  for (const leaf of store.tocLeaves) {
+    const file = leafFileName(
+      leaf.section,
+      leaf.title,
+      leaf.module || sectionModule(leaf.section)
+    );
+    if (file.length > PDF_TECHNICAL_BASELINE.pathLength) {
+      dynamic.push({
+        id: `val-path-${leaf.section}`,
+        severity: "error",
+        code: "PATH-150",
+        message: `Leaf path '${file}' exceeds ${PDF_TECHNICAL_BASELINE.pathLength}-character limit`,
+        leaf: leaf.section,
+        agency,
+        category: "naming",
+      });
+    }
+  }
+
+  // HA catalog rules — latest 2026 packs
+  if (program) {
+    for (const region of program.regions) {
+      const ha = haForRegion(region);
+      if (!ha) continue;
+
+      if (region === "FDA" && program.ectdVersion === "4.0") {
+        dynamic.push({
+          id: `val-fda-fc-${Date.now()}`,
+          severity: "info",
+          code: "FDA-FC-01",
+          message:
+            "FDA eCTD v4.0: new applications only since 2024-09-16. Forward compatibility with v3.2.2 sequences is not available.",
+          agency: "FDA",
+          category: "lifecycle",
+        });
+      }
+
+      if (region === "EMA" && program.ectdVersion === "4.0") {
+        dynamic.push({
+          id: `val-ema-vc-${Date.now()}`,
+          severity: "info",
+          code: "EMA-VC-11",
+          message:
+            "EU eCTD v4.0 Validation Criteria v1.1 (2026-03-13) applicable from 2026-07-15. Optional CAP MAA; mandatory new CAP MAA targeted Q1 2028.",
+          agency: "EMA",
+          category: "xml",
+        });
+      }
+
+      if (region === "PMDA" && program.ectdVersion !== "4.0") {
+        dynamic.push({
+          id: `val-pmda-v4-${Date.now()}`,
+          severity: "warning",
+          code: "PMDA-V4-01",
+          message:
+            "PMDA eCTD v4.0 is mandatory from 2026-04-01. This sequence is still eCTD 3.2.2 — Japan Module 1 / JP CV will fail if filed as-is.",
+          agency: "PMDA",
+          category: "xml",
+        });
+      }
+
+      if (ha.pageSize === "A4" && region !== "FDA") {
+        dynamic.push({
+          id: `val-page-${region}`,
+          severity: "info",
+          code: "PDF-PAGE-01",
+          message: `${region} Module 1 / regional PDFs typically require ${ha.pageSize} (FDA common-CTD leaves remain US Letter).`,
+          agency: region as Region,
+          category: "pdf",
+        });
+      }
+    }
+  }
+
   // Drop remediated CV/STF/HL issues
   let base = existing.filter((i) => {
     if (
@@ -220,6 +302,14 @@ export function getValidation(programId: string) {
     hyperlinks: hl,
     keywords: store.leafKeywords,
     stfGenerated: !!store.stfGenerated[programId],
+    standards: {
+      ich: ICH_ECTD_V4,
+      cv: ICH_CV_PACKAGE,
+      pdf: PDF_TECHNICAL_BASELINE,
+      regions: program
+        ? program.regions.map((r) => haForRegion(r)).filter(Boolean)
+        : HA_STANDARDS.filter((h) => h.authority === "FDA"),
+    },
   };
 }
 
@@ -229,19 +319,30 @@ function buildBackboneXml(
 ): string {
   if (program.ectdVersion === "4.0") {
     const docs = leaves
-      .map(
-        (l) =>
-          `    <document id="${l.section}" keyword="${l.keyword ?? "quality"}" lifecycle="${l.lifecycle}">\n      <title>${escapeXml(l.title)}</title>\n      <file checksum="${l.checksum}">${l.file}</file>\n    </document>`
-      )
+      .map((l) => {
+        const uuid = `urn:uuid:${checksum(`doc-${program.id}-${l.section}`)}-${checksum(l.file).slice(0, 8)}`;
+        return `    <document id="${escapeXml(l.section)}" uuid="${uuid}" keyword="${l.keyword ?? "quality"}" contextOfUse="${escapeXml(l.section)}" lifecycle="${l.lifecycle}">
+      <title>${escapeXml(l.title)}</title>
+      <file checksum-type="SHA-256" checksum="${l.checksum}">${l.file}</file>
+    </document>`;
+      })
       .join("\n");
     return `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Demo eCTD v4.0 RPS-style message (not agency-certified) -->
-<rps:message xmlns:rps="urn:ich:eCTD:v4" application="${program.code}" sequence="${program.sequence}">
+<!-- Demo eCTD v4.0 RPS-style submission unit (NOT agency-certified).
+     CV: ${ICH_ECTD_V4.controlledVocabularyPackage}
+     IG: ${ICH_ECTD_V4.implementationGuidePackage}
+     File formats: ${ICH_ECTD_V4.fileFormatSpec}
+     FDA: new applications only; no v3↔v4 forward compatibility. -->
+<rps:submissionUnit xmlns:rps="urn:hl7-org:v3" xmlns:ectd="urn:ich:eCTD:v4"
+    application="${escapeXml(program.code)}"
+    sequenceNumber="${program.sequence}"
+    ectdVersion="4.0">
   <sender>Aether Bio</sender>
   <receiver>${program.regions[0]}</receiver>
-  <controlledVocabulary package="ICH-CV" version="1.0"/>
+  <controlledVocabulary package="${ICH_CV_PACKAGE.name}" version="${ICH_CV_PACKAGE.version}" effective="${ICH_CV_PACKAGE.effectiveDate}"/>
+  <regions>${program.regions.join(",")}</regions>
 ${docs}
-</rps:message>
+</rps:submissionUnit>
 `;
   }
 
