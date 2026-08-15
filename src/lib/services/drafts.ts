@@ -14,7 +14,7 @@ import {
 } from "./provenance";
 import { enrichSource } from "@/lib/data/source-pages";
 
-export function getDraft(sectionId: string): {
+export function getDraft(sectionId: string, programIdHint?: string): {
   sectionId: string;
   title: string;
   domain: string;
@@ -38,11 +38,11 @@ export function getDraft(sectionId: string): {
     (blocks.length ? "drafting" : "not_started");
   const domain = inferDomain(sectionId);
 
-  // Prefer program that owns an open review for this section, else NX-401
+  // Prefer explicit program, then open review, else NX-401
   const fromReview = store.reviewQueue.find((r) => r.section === sectionId);
-  const programId = fromReview?.programId ?? "prg-nx-401";
+  const programId = programIdHint ?? fromReview?.programId ?? "prg-nx-401";
 
-  const sources = sourcesForSection(sectionId).map(enrichSource);
+  const sources = sourcesForSection(sectionId, programId).map(enrichSource);
 
   return {
     sectionId,

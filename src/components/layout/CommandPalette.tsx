@@ -94,6 +94,20 @@ const commands = [
     group: "Navigate",
   },
   {
+    id: "sop",
+    label: "SOP Library",
+    href: "/sops",
+    icon: FileText,
+    group: "Navigate",
+  },
+  {
+    id: "newd",
+    label: "New dossier wizard",
+    href: "/programs/new",
+    icon: BookOpen,
+    group: "Actions",
+  },
+  {
     id: "gov",
     label: "Governance & Model Control",
     href: "/governance",

@@ -292,6 +292,115 @@ async function main() {
   );
   assert("section PDF export", leafPdf.status === 200);
 
+  console.log("10b. SOP library & new dossier + data room");
+  const sops = await req("GET", "/api/sops");
+  assert("list SOPs", sops.status === 200 && (sops.json.sops?.length ?? 0) >= 2);
+  const sopUp = await req("POST", "/api/sops", {
+    code: "SOP-E2E-1",
+    title: "E2E authoring SOP",
+    body: "E2E SOP body: cite sources; no 24-month claim without data.",
+    ctdSections: ["3.2.P.8"],
+    actor: "Elena Voss",
+  });
+  assert("upload SOP", sopUp.status === 200 && sopUp.json.sop?.id);
+  const align = await req("POST", "/api/sops", {
+    action: "align",
+    actor: "Elena Voss",
+  });
+  assert("SOP alignment job", align.status === 200 && align.json.checked >= 1);
+  const fetchPubs = await req("POST", "/api/sops", {
+    action: "fetch",
+    actor: "Elena Voss",
+  });
+  assert(
+    "fetch official publications",
+    fetchPubs.status === 200 && (fetchPubs.json.checked?.length ?? 0) >= 6
+  );
+  const effective = await req("POST", "/api/sops", {
+    action: "status",
+    sopId: sopUp.json.sop.id,
+    status: "effective",
+    actor: "Arjun Mehta",
+  });
+  assert(
+    "mark uploaded SOP effective",
+    effective.status === 200 && effective.json.sop?.status === "effective"
+  );
+  const revised = await req("POST", "/api/sops", {
+    action: "revise",
+    sopId: sopUp.json.sop.id,
+    version: "1.1",
+    body: "Revised E2E SOP: still cite sources; no 24-month claim without data.",
+    actor: "Elena Voss",
+  });
+  assert("revise SOP", revised.status === 200 && revised.json.sop?.version === "1.1");
+  await req("POST", "/api/sops", {
+    action: "status",
+    sopId: revised.json.sop.id,
+    status: "effective",
+    actor: "Arjun Mehta",
+  });
+
+  const created = await req("POST", "/api/programs", {
+    code: "E2E-1",
+    name: "E2E dossier",
+    molecule: "testinib",
+    indication: "E2E",
+    submissionType: "Original NDA",
+    regions: ["FDA"],
+    studyId: "E2E-301",
+    dueDate: "2026-12-31",
+    actor: "Sarah Chen",
+  });
+  assert("create dossier", created.status === 200 && created.json.program?.id);
+  const pid = created.json.program?.id;
+  if (pid) {
+    const up = await req("POST", `/api/programs/${pid}/documents`, {
+      title: "E2E stability memo",
+      type: "Memo",
+      excerpt: "E2E source: 18-month assay remains within 95-105% LC.",
+      ctdSections: ["3.2.P.8"],
+      actor: "Daniel Okonkwo",
+    });
+    assert("upload dossier source", up.status === 200 && up.json.document?.id);
+    const list = await req("GET", `/api/programs/${pid}/documents`);
+    assert(
+      "list dossier sources",
+      list.status === 200 && (list.json.documents?.length ?? 0) >= 1
+    );
+    const draftSrc = await req(
+      "GET",
+      `/api/drafts/${encodeURIComponent("3.2.P.8")}?programId=${pid}`
+    );
+    assert(
+      "draft retrieval includes dossier source",
+      (draftSrc.json.sources || []).some(
+        (s) =>
+          s.id === up.json.document?.id ||
+          /E2E stability memo/i.test(s.title || "")
+      )
+    );
+    const seedDraft = await req(
+      "GET",
+      `/api/drafts/${encodeURIComponent("3.2.P.8")}?programId=prg-nx-401`
+    );
+    assert(
+      "other dossier files do not leak into NX-401 retrieval",
+      !(seedDraft.json.sources || []).some((s) =>
+        /E2E stability memo/i.test(s.title || "")
+      )
+    );
+    const genPin = await req("POST", `/api/drafts/${encodeURIComponent("3.2.P.8")}/generate`, {
+      programId: pid,
+    });
+    assert(
+      "generate pins SOP versions",
+      Array.isArray(genPin.json.sopVersionsUsed) &&
+        genPin.json.sopVersionsUsed.length >= 1,
+      JSON.stringify(genPin.json.sopVersionsUsed)
+    );
+  }
+
   console.log("11. Page HTML");
   for (const p of [
     "/",
@@ -301,6 +410,8 @@ async function main() {
     "/guidelines",
     "/governance",
     "/standards",
+    "/sops",
+    "/programs/new",
     "/drafting/3.2.P.8",
     "/validation/prg-nx-401",
     "/programs/prg-nx-401",

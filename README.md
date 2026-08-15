@@ -28,6 +28,7 @@ npm run test:e2e             # API flow test (dev server must be running)
 | **[`CURRENT_STATE.md`](docs/CURRENT_STATE.md)** | **Implemented app state** (screens, AI, export, APIs, gaps) |
 | **[`ENTERPRISE_eCTD_MARKET_AND_GUIDELINES_RESEARCH.md`](docs/ENTERPRISE_eCTD_MARKET_AND_GUIDELINES_RESEARCH.md)** | **Market + guidelines research** (global eCTD, v4.0, tools, enterprise roadmap) |
 | [`REGULATION_REVIEW_2026-08.md`](docs/REGULATION_REVIEW_2026-08.md) | Aug 2026 HA review log — what changed in app + docs |
+| [`SOP_AND_DOSSIER_WORKFLOW.md`](docs/SOP_AND_DOSSIER_WORKFLOW.md) | SOP library, data room, dossier start vs GxP and market tools |
 | [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, full API table, provenance & package builder |
 | [`ECTD_DOCUMENT_STANDARDS.md`](docs/ECTD_DOCUMENT_STANDARDS.md) | FDA/ICH leaf PDF rules + ZIP package layout |
 | [`GAP_ANALYSIS.md`](docs/GAP_ANALYSIS.md) | Spec vs 2026 regulatory practice gaps |
@@ -54,12 +55,15 @@ Original feature/UX specs describe the **full product vision**. `CURRENT_STATE.m
 | `/audit` | Audit log / inspection pack |
 | `/governance` | Model CoU registry |
 | `/standards` | HA eCTD v3.2.2 / v4.0 catalog (FDA, EMA, PMDA, …) |
+| `/sops` | Company SOP library + alignment vs guidance |
+| `/programs/new` | New dossier wizard (type, study, dates) |
 
 ## Demo happy path
 
-1. `/` — portfolio status  
-2. Content Plan for **NX-401**  
-3. `/drafting/3.2.P.8` → **Generate** (LangGraph + OpenAI if key set)  
+1. `/sops` — upload company SOP (file or paste) → **Fetch official pubs** → mark effective  
+2. `/` → **New dossier** — type, study ID, due date, planned submit, focus module  
+3. Content plan → **Dossier data room** — upload CSR / CoA / stability text for *this* dossier  
+4. `/drafting/3.2.P.8?programId=…` → **Generate** (LangGraph + OpenAI if key set; retrieval = dossier → SOP → library)  
 4. Click a **provenance chip** → source overlay with highlight  
 5. **Edit** narrative → **Save** → **Submit for review**  
 6. `/review` → approve through tiers → signatory e-sign  

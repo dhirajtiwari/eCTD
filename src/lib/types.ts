@@ -80,6 +80,67 @@ export interface Program {
   };
   blockers: string[];
   lastActivity: string;
+  studyId?: string;
+  plannedSubmitDate?: string;
+  createdBy?: string;
+  focusModule?: 1 | 2 | 3 | 4 | 5;
+}
+
+export type SopAlignment =
+  | "stricter"
+  | "equal"
+  | "looser"
+  | "unchecked"
+  | "conflict";
+
+export interface SopDocument {
+  id: string;
+  code: string;
+  title: string;
+  version: string;
+  effectiveDate: string;
+  ownerFunction: string;
+  status: "draft" | "effective" | "superseded" | "in_review";
+  ctdSections: string[];
+  body: string;
+  alignment: SopAlignment;
+  linkedGuidelines: string[];
+  lastAlignmentCheck?: string;
+  alignmentNotes?: string;
+  fileName?: string;
+  supersedesId?: string;
+}
+
+export interface SopAlignmentFinding {
+  id: string;
+  sopId: string;
+  guidelineTitle: string;
+  status: "aligned" | "conflict" | "sop_stale" | "guideline_new";
+  detail: string;
+  checkedAt: string;
+  routedToReview: boolean;
+  resolvedAt?: string;
+  resolution?: "pending" | "sop_revised" | "acknowledged";
+}
+
+export interface SopVersionPin {
+  sopId: string;
+  code: string;
+  version: string;
+  alignment: SopAlignment;
+}
+
+export interface DossierDocument {
+  id: string;
+  programId: string;
+  title: string;
+  type: string;
+  version: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  excerpt: string;
+  ctdSections: string[];
+  fileName?: string;
 }
 
 export interface TocLeaf {
@@ -290,6 +351,8 @@ export interface GenerationEvent {
   criticFindings: number;
   humanGateRequired: true;
   rawOutputSummary: string;
+  /** M1-17 — SOP versions effective at generate time */
+  sopVersionsUsed?: SopVersionPin[];
 }
 
 /** GAP-27 — Context of Use registry entry */

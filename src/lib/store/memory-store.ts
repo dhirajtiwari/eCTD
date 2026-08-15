@@ -37,7 +37,11 @@ import type {
   LeafKeywordAssignment,
   HyperlinkEdge,
   SequenceRecord,
+  SopDocument,
+  SopAlignmentFinding,
+  DossierDocument,
 } from "@/lib/types";
+import { seedSops } from "@/lib/data/sops";
 
 function clone<T>(v: T): T {
   return structuredClone(v);
@@ -67,6 +71,10 @@ type PersistShape = {
   hyperlinks: Record<string, HyperlinkEdge[]>;
   sequences: SequenceRecord[];
   stfGenerated: Record<string, boolean>;
+  sops: SopDocument[];
+  sopFindings: SopAlignmentFinding[];
+  dossierDocs: DossierDocument[];
+  programTocs: Record<string, TocLeaf[]>;
 };
 
 class MemoryStore {
@@ -114,9 +122,28 @@ class MemoryStore {
   hyperlinks: Record<string, HyperlinkEdge[]> = {};
   sequences: SequenceRecord[] = [];
   stfGenerated: Record<string, boolean> = {};
+  sops: SopDocument[] = clone(seedSops);
+  sopFindings: SopAlignmentFinding[] = [];
+  dossierDocs: DossierDocument[] = [];
+  programTocs: Record<string, TocLeaf[]> = {};
 
   constructor() {
     this.hydrate();
+    this.ensureCollections();
+  }
+
+  /** Survives HMR when new fields are added to a cached global store. */
+  ensureCollections() {
+    this.programTocs ??= {};
+    this.sops ??= clone(seedSops);
+    this.sopFindings ??= [];
+    this.dossierDocs ??= [];
+    this.generationEvents ??= [];
+    this.leafKeywords ??= [];
+    this.hyperlinks ??= {};
+    this.sequences ??= [];
+    this.stfGenerated ??= {};
+    this.assembledPackages ??= {};
   }
 
   private hydrate() {
@@ -145,12 +172,18 @@ class MemoryStore {
       if (data.hyperlinks) this.hyperlinks = data.hyperlinks;
       if (data.sequences) this.sequences = data.sequences;
       if (data.stfGenerated) this.stfGenerated = data.stfGenerated;
+      if (data.sops?.length) this.sops = data.sops;
+      if (data.sopFindings) this.sopFindings = data.sopFindings;
+      if (data.dossierDocs) this.dossierDocs = data.dossierDocs;
+      if (data.programTocs) this.programTocs = data.programTocs;
     } catch {
       // corrupt snapshot — keep seed
     }
+    this.ensureCollections();
   }
 
   persist() {
+    this.ensureCollections();
     try {
       if (!fs.existsSync(DATA_DIR)) {
         fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -176,6 +209,10 @@ class MemoryStore {
         hyperlinks: this.hyperlinks,
         sequences: this.sequences,
         stfGenerated: this.stfGenerated,
+        sops: this.sops,
+        sopFindings: this.sopFindings,
+        dossierDocs: this.dossierDocs,
+        programTocs: this.programTocs,
       };
       fs.writeFileSync(STORE_FILE, JSON.stringify(payload, null, 2), "utf8");
     } catch {
@@ -260,13 +297,22 @@ class MemoryStore {
     this.hyperlinks = {};
     this.sequences = [];
     this.stfGenerated = {};
+    this.sops = clone(seedSops);
+    this.sopFindings = [];
+    this.dossierDocs = [];
+    this.programTocs = {};
     this.persist();
   }
 }
 
 const globalForStore = globalThis as unknown as { __ectdStore?: MemoryStore };
 
-export const store = globalForStore.__ectdStore ?? new MemoryStore();
+const cached = globalForStore.__ectdStore;
+export const store =
+  cached && typeof cached.ensureCollections === "function"
+    ? cached
+    : new MemoryStore();
+store.ensureCollections();
 if (process.env.NODE_ENV !== "production") {
   globalForStore.__ectdStore = store;
 }

@@ -315,6 +315,9 @@ I. Platform: security, tenancy, validation, observability
 | Safety | Argus, etc. | ISS / PV narratives |
 | Publishing | LORENZ/EXTEDO if hybrid | Export handoff or replace over time |
 | Gateways | FDA ESG, EMA Gateway | Transmit + receipts |
+| QMS | Veeva QMS, MasterControl | Effective SOP + training gate; Aether must **bind SOP version** at draft time, not own QMS |
+
+Frontier pattern: **QMS owns SOP lifecycle**, **RIM owns the application/sequence**, **EDMS owns the data-room snapshot**, **publisher owns compile/validate**. AI authoring sits between EDMS + SOP and the publisher. HA site crawls feed QMS change control; they never auto-edit SOPs. See `SOP_AND_DOSSIER_WORKFLOW.md`.
 
 ### 8.3 Non-functional enterprise requirements
 

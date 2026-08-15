@@ -1,6 +1,7 @@
 import { store } from "@/lib/store/memory-store";
 import type { RequirementUnit } from "@/lib/types";
 import { recordAudit } from "./audit";
+import { fetchAndAlignSops } from "./sops";
 
 export function listRequirements(opts?: {
   ctdSection?: string;
@@ -171,23 +172,24 @@ export function listGuidelineChanges() {
   return store.guidelineChanges;
 }
 
-/** Demo crawl job — records audit event (M1-02) */
+/** Demo crawl job — official catalog fetch + SOP alignment (M1-02 / M1-05) */
 export function runGuidelineCrawl(actor: string) {
+  const result = fetchAndAlignSops(actor);
   recordAudit({
     actor,
     actorType: "system",
     action: "INGEST",
     entity: "Guideline",
     entityId: `crawl-${Date.now()}`,
-    detail:
-      "Scheduled crawl complete: FDA/ICH/EMA sources checked; no new supersessions beyond existing feed (M1-02 demo)",
+    detail: `Scheduled crawl: official HA catalog + SOP alignment · ${result.newChanges} new publication(s) · ${result.findings.length} SOP finding(s)`,
     modelVersion: "crawler@2026.08",
   });
   store.persist();
   return {
     ok: true,
-    checked: ["FDA", "ICH", "EMA", "HC", "PMDA", "MHRA", "CFR"],
-    newChanges: 0,
+    checked: result.checked,
+    newChanges: result.newChanges,
+    sopFindings: result.findings.length,
     changes: store.guidelineChanges,
   };
 }

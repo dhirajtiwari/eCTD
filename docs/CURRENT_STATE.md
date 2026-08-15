@@ -1,6 +1,6 @@
 # Current Application State — Aether eCTD Platform
 
-**As of:** 2026-08-15 (HA catalog + v4 backbone refresh)  
+**As of:** 2026-08-15 (SOP library + dossier wizard + HA-aligned drafting)  
 **Repo:** https://github.com/dhirajtiwari/eCTD  
 **Runtime:** Next.js 16 App Router · React 19 · TypeScript · Tailwind 4  
 
@@ -25,7 +25,7 @@ Two product modules + cross-cutting controls, as specified in the handoff:
 | Route | Screen | Key capabilities live today |
 |---|---|---|
 | `/` | Portfolio Dashboard | Programs, readiness meters, intel feed, commitments |
-| `/programs/[programId]` | Content Plan / TOC | ICH-style leaves, status, owners, links to draft/validate |
+| `/programs/[programId]` | Content Plan / TOC | ICH-style leaves, **per-dossier data room**, focus module, links to draft/validate |
 | `/drafting/[sectionId]` | Drafting Workspace | 3-pane: sources (highlight) · editor · citation map/agents; Generate; Edit/Save; Submit review; **DOCX/PDF leaf download** |
 | `/review` | Review Queue | Approve / reject / escalate; multi-tier advance; signatory e-sign |
 | `/validation/[programId]` | Validation & Publishing | Validate, CV keywords, remediate, assemble, **wire hyperlinks**, **dossier TOC PDF**, **eCTD ZIP** |
@@ -35,6 +35,8 @@ Two product modules + cross-cutting controls, as specified in the handoff:
 | `/audit` | Audit / Evidence | Event stream, inspection pack export |
 | `/governance` | Model governance | CoU registry, generation events, policy copy |
 | `/standards` | HA Standards Catalog | Pinned FDA/EMA/ICH/PMDA/HC/MHRA/TGA/Swissmedic eCTD 3.2.2 vs 4.0 status |
+| `/sops` | SOP Library | Upload company SOPs (file or paste), fetch official pubs, alignment vs guidance, human revise / mark effective |
+| `/programs/new` | New dossier wizard | Responsible user: type, regions, eCTD version, study ID, due date, planned submit, focus module |
 | ⌘K | Command palette | Jump to screens / actions |
 
 **Design system:** Ink/Paper/Verified/Pending/Flagged palette · Space Grotesk + Inter + IBM Plex Mono · Provenance chips · density-first instrument layout (see UX spec + screenshots under `docs/ui-reference-screenshots/`).
@@ -50,7 +52,7 @@ Two product modules + cross-cutting controls, as specified in the handoff:
 | Structured draft | `src/lib/ai/schemas.ts` | Markdown paragraphs + **verbatim quotes** for provenance |
 | Critic | same pipeline | Independent LLM verification; can flag unsupported claims |
 | Fallback | `orchestrator.ts` + `specialists.ts` / `cmc-agent.ts` | Deterministic templates if no API key or LLM error |
-| Grounding | retrieval allow-list | EDMS/QMS/LIMS/… only — no open web |
+| Grounding | retrieval allow-list | **Dossier files → effective SOPs → library** (EDMS/QMS/LIMS/SOP) — no open web |
 
 **Human gate:** content cannot become `final` without signatory e-sign with meaning (M2-25 / CC-07). AI drafts stay editable / reviewable.
 
@@ -102,10 +104,13 @@ ZIP shape:
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/programs` | Portfolio (`?summary=1`) |
+| GET | `/api/programs` | Portfolio (`?summary=1`); `?wizard=1` for submission-type options |
+| POST | `/api/programs` | Create dossier (M2-01) — own CTD skeleton + empty data room |
 | GET | `/api/programs/:id` | Content plan + commitments |
-| GET/PUT | `/api/drafts/:sectionId` | Load draft / save human edits (+ citations) |
-| POST | `/api/drafts/:sectionId/generate` | LangGraph LLM generate |
+| GET/POST | `/api/programs/:id/documents` | Dossier-specific data room (M2-14) |
+| GET/PUT | `/api/drafts/:sectionId` | Load draft / save human edits (`?programId=` scopes retrieval) |
+| POST | `/api/drafts/:sectionId/generate` | LangGraph LLM generate; pins SOP versions (M1-17) |
+| GET/POST | `/api/sops` | SOP library; `action: fetch \| align \| revise \| status \| acknowledge` |
 | POST | `/api/drafts/:sectionId/submit-review` | Enter review chain |
 | GET/POST | `/api/review` | List; approve/reject/escalate/esign/comment |
 | GET/POST | `/api/requirements` | Requirements; crawl/notify |
@@ -137,7 +142,9 @@ ZIP shape:
 
 From `GAP_ANALYSIS.md` and implementation reality:
 
-- Live FDA/EMA/ICH connectors and scheduled crawl (demo only)  
+- Live FDA/EMA/ICH website crawlers (today: HA catalog ingest + mock change feed)  
+- Binary SOP/PDF OCR store, virus scan, checksum (text/PDF extract is demo-grade)  
+- Training-gated SOP effective dating / QMS connector (Veeva QMS)  
 - Real RIM/LIMS/EDC bidirectional integrations  
 - Agency-certified eCTD validation engines  
 - True PDF font embedding suite / PDF/A / production hyperlink integrity in Acrobat  

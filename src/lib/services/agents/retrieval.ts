@@ -14,6 +14,7 @@ const ALLOWLIST_SYSTEMS = new Set([
   "EDC",
   "RIM",
   "Safety",
+  "SOP",
 ]);
 
 /** Section → preferred source IDs for grounded demo retrieval */
@@ -49,15 +50,75 @@ export interface RetrievalHit {
 
 export function retrieveForSection(
   sectionId: string,
-  query?: string
+  query?: string,
+  programId?: string
 ): RetrievalHit[] {
   const domain = inferDomain(sectionId);
   const hints = SECTION_SOURCE_HINTS[sectionId] ?? [];
   const q = (query ?? "").toLowerCase();
   const domainKeys = DOMAIN_KEYWORDS[domain] ?? [];
 
-  return store.sources
+  const sopHits: RetrievalHit[] = store.sops
+    .filter(
+      (s) =>
+        s.status === "effective" &&
+        s.ctdSections.some(
+          (c) => c === sectionId || sectionId.startsWith(c) || c === "All"
+        )
+    )
+    .map((s) => ({
+      source: {
+        id: s.id,
+        title: `${s.code} ${s.title}`,
+        type: "SOP",
+        version: s.version,
+        pages: 1,
+        system: "SOP",
+        effectiveDate: s.effectiveDate,
+        excerpt: s.body,
+        fullText: s.body,
+        pagesContent: [{ page: 1, text: s.body, charOffset: 0 }],
+      },
+      score: 0.85,
+      snippet: s.body.slice(0, 280),
+    }));
+
+  const dossierHits: RetrievalHit[] = programId
+    ? store.dossierDocs
+        .filter(
+          (d) =>
+            d.programId === programId &&
+            (!d.ctdSections.length ||
+              d.ctdSections.some(
+                (c) => c === sectionId || sectionId.startsWith(c) || c === "All"
+              ))
+        )
+        .map((d) => {
+          const existing = store.sources.find((s) => s.id === d.id);
+          const excerpt = existing?.excerpt ?? d.excerpt;
+          return {
+            source: existing ?? {
+              id: d.id,
+              title: d.title,
+              type: d.type,
+              version: d.version,
+              pages: 1,
+              system: "EDMS",
+              effectiveDate: d.uploadedAt.slice(0, 10),
+              excerpt,
+              fullText: excerpt,
+              pagesContent: [{ page: 1, text: excerpt, charOffset: 0 }],
+            },
+            score: 0.9,
+            snippet: excerpt.slice(0, 280),
+          };
+        })
+    : [];
+
+  const dossierSourceIds = new Set(store.dossierDocs.map((d) => d.id));
+  const libraryHits = store.sources
     .filter((s) => ALLOWLIST_SYSTEMS.has(s.system))
+    .filter((s) => !dossierSourceIds.has(s.id))
     .map((source) => {
       const blob = `${source.title} ${source.excerpt} ${source.type} ${source.id}`.toLowerCase();
       let score = 0;
@@ -79,9 +140,18 @@ export function retrieveForSection(
         snippet: source.excerpt.slice(0, 280),
       };
     })
-    .filter((h) => h.score > 0.15)
+    .filter((h) => h.score > 0.15);
+
+  const merged = [...dossierHits, ...sopHits, ...libraryHits];
+  const seen = new Set<string>();
+  return merged
+    .filter((h) => {
+      if (seen.has(h.source.id)) return false;
+      seen.add(h.source.id);
+      return true;
+    })
     .sort((a, b) => b.score - a.score)
-    .slice(0, 8);
+    .slice(0, 10);
 }
 
 export function assertAllowlisted(sourceId: string): boolean {
@@ -89,8 +159,11 @@ export function assertAllowlisted(sourceId: string): boolean {
   return !!s && ALLOWLIST_SYSTEMS.has(s.system);
 }
 
-export function sourcesForSection(sectionId: string): SourceDocument[] {
-  const hits = retrieveForSection(sectionId);
+export function sourcesForSection(
+  sectionId: string,
+  programId?: string
+): SourceDocument[] {
+  const hits = retrieveForSection(sectionId, undefined, programId);
   if (hits.length > 0) return hits.map((h) => h.source);
   return store.sources.filter((s) => ALLOWLIST_SYSTEMS.has(s.system)).slice(0, 4);
 }

@@ -33,6 +33,7 @@ const nav = [
       { href: "/guidelines", label: "Change Feed", icon: Scale },
       { href: "/requirements", label: "Requirement Explorer", icon: GitBranch },
       { href: "/standards", label: "HA Standards Catalog", icon: BookMarked },
+      { href: "/sops", label: "SOP Library", icon: FileText },
     ],
   },
   {
@@ -42,7 +43,13 @@ const nav = [
         href: `/programs/${DEFAULT_PROGRAM}`,
         label: "Content Plan",
         icon: BookOpen,
-        match: "/programs",
+        match: "/programs/prg",
+      },
+      {
+        href: "/programs/new",
+        label: "New dossier",
+        icon: BookOpen,
+        match: "/programs/new",
       },
       {
         href: `/drafting/3.2.P.8?programId=${DEFAULT_PROGRAM}`,

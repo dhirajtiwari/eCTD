@@ -76,6 +76,7 @@ type GenerateResponse = {
   activity: AgentActivity[];
   domain?: string;
   llmUsed?: boolean;
+  sopVersionsUsed?: { sopId: string; code: string; version: string }[];
 };
 
 export default function DraftingWorkspacePage({
@@ -138,7 +139,9 @@ function DraftingWorkspaceInner({
     setLoading(true);
     try {
       const data = await apiGet<DraftResponse>(
-        `/api/drafts/${encodeURIComponent(sectionId)}`
+        `/api/drafts/${encodeURIComponent(sectionId)}${
+          programIdParam ? `?programId=${encodeURIComponent(programIdParam)}` : ""
+        }`
       );
       setBlocks(data.blocks);
       setSources(data.sources);
@@ -260,15 +263,18 @@ function DraftingWorkspaceInner({
             : ""
         }`
       );
+      const sopPin = result.sopVersionsUsed?.length
+        ? ` · SOP pin ${result.sopVersionsUsed.map((s) => `${s.code} v${s.version}`).join(", ")}`
+        : "";
       setToast(
         result.abstentions.length
-          ? `${result.llmUsed === false ? "Template" : "LangGraph LLM"} draft · ${result.abstentions.length} abstention(s) · human gate required`
-          : `${result.llmUsed === false ? "Template" : "LangGraph LLM"} draft ready · grounded provenance · human gate required`
+          ? `${result.llmUsed === false ? "Template" : "LangGraph LLM"} draft · ${result.abstentions.length} abstention(s) · human gate required${sopPin}`
+          : `${result.llmUsed === false ? "Template" : "LangGraph LLM"} draft ready · grounded provenance · human gate required${sopPin}`
       );
       setPrompt("");
       setDirty(false);
       const data = await apiGet<DraftResponse>(
-        `/api/drafts/${encodeURIComponent(sectionId)}`
+        `/api/drafts/${encodeURIComponent(sectionId)}?programId=${encodeURIComponent(programId)}`
       );
       setBlocks(data.blocks);
       setSources(data.sources);
@@ -313,7 +319,7 @@ function DraftingWorkspaceInner({
       setStatus("in_review");
       setToast("Submitted to multi-tier review queue (M2-23)");
       const data = await apiGet<DraftResponse>(
-        `/api/drafts/${encodeURIComponent(sectionId)}`
+        `/api/drafts/${encodeURIComponent(sectionId)}?programId=${encodeURIComponent(programId)}`
       );
       setFinalization(data.finalization);
     } catch (e) {
@@ -329,6 +335,10 @@ function DraftingWorkspaceInner({
   );
 
   const citationCount = citations.length;
+  const sopSources = sources.filter(
+    (s) => s.system === "SOP" || s.type === "SOP"
+  );
+  const dossierSources = sources.filter((s) => s.id.startsWith("ddoc"));
 
   return (
     <AppShell
@@ -356,8 +366,13 @@ function DraftingWorkspaceInner({
         <aside className="flex w-[320px] shrink-0 flex-col border-r border-line bg-surface">
           <div className="border-b border-line px-3 py-2.5">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-slate">
-              Source viewer · traceability
+              Source viewer · dossier then SOP then library
             </div>
+            <p className="mt-1 text-[10px] text-slate">
+              {dossierSources.length} dossier file
+              {dossierSources.length === 1 ? "" : "s"} · {sopSources.length} SOP
+              {sopSources.length === 1 ? "" : "s"} · {sources.length} retrieved
+            </p>
             <div className="mt-1 font-mono text-xs font-medium text-ink">
               {activeSource?.id ?? "—"}
               {selectedProv?.page != null && (

@@ -38,12 +38,13 @@ export default function GuidelinesPage() {
   const runCrawl = async () => {
     setBusy(true);
     try {
-      const res = await apiPost<{ checked: string[]; newChanges: number }>(
-        "/api/requirements",
-        { action: "crawl", actor: user.name }
-      );
+      const res = await apiPost<{
+        checked: string[];
+        newChanges: number;
+        sopFindings?: number;
+      }>("/api/requirements", { action: "crawl", actor: user.name });
       setToast(
-        `Crawl complete · checked ${res.checked.length} sources · ${res.newChanges} new`
+        `Crawl complete · checked ${res.checked.length} official sources · ${res.newChanges} new · ${res.sopFindings ?? 0} SOP finding(s)`
       );
       await load();
     } catch (e) {

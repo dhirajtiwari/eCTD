@@ -15,6 +15,7 @@ import { llmEnabled } from "@/lib/ai/config";
 import { draftByDomain } from "./specialists";
 import { retrieveForSection } from "./retrieval";
 import { runCriticPass, type CriticReport } from "./critic";
+import { sopSnapshotForSection } from "../sops";
 
 export interface OrchestrationResult {
   sectionId: string;
@@ -31,6 +32,7 @@ export interface OrchestrationResult {
   generationEventId?: string;
   couId?: string;
   llmUsed?: boolean;
+  sopVersionsUsed?: ReturnType<typeof sopSnapshotForSection>;
 }
 
 function touchActivity(items: AgentActivity[]): void {
@@ -133,6 +135,7 @@ async function orchestrateWithLangGraph(input: {
       .map((b) => b.content.slice(0, 120))
       .join(" | ")
       .slice(0, 500),
+    sopVersionsUsed: sopSnapshotForSection(input.sectionId),
   });
 
   store.persist();
@@ -156,6 +159,7 @@ async function orchestrateWithLangGraph(input: {
     generationEventId: generationEvent.id,
     couId: generationEvent.couId,
     llmUsed: true,
+    sopVersionsUsed: generationEvent.sopVersionsUsed,
   };
 }
 
@@ -181,7 +185,7 @@ async function orchestrateDeterministicFallback(input: {
   ];
   touchActivity(activity);
 
-  const retrieval = retrieveForSection(sectionId, instruction);
+  const retrieval = retrieveForSection(sectionId, instruction, programId);
   activity.push({
     id: "ag-ret",
     agent: "Retrieval Layer",
@@ -281,6 +285,7 @@ async function orchestrateDeterministicFallback(input: {
     criticPassed: critic.passed,
     criticFindings: critic.findings.length,
     rawOutputSummary: `FALLBACK: ${reason}`,
+    sopVersionsUsed: sopSnapshotForSection(sectionId),
   });
   store.persist();
 
@@ -296,6 +301,7 @@ async function orchestrateDeterministicFallback(input: {
     generationEventId: generationEvent.id,
     couId: generationEvent.couId,
     llmUsed: false,
+    sopVersionsUsed: generationEvent.sopVersionsUsed,
   };
 }
 

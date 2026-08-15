@@ -39,8 +39,8 @@ export function getContentPlan(programId: string): {
 } | null {
   const program = getProgram(programId);
   if (!program) return null;
-  // Sync leaf status from sectionStatus map
-  const leaves = store.tocLeaves.map((l) => ({
+  const base = store.programTocs?.[program.id] ?? store.tocLeaves;
+  const leaves = base.map((l) => ({
     ...l,
     status: store.sectionStatus[l.section] ?? l.status,
   }));

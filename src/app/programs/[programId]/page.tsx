@@ -7,10 +7,12 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ReadinessMeter } from "@/components/ui/ReadinessMeter";
 import { Button } from "@/components/ui/Button";
-import { apiGet } from "@/lib/api-client";
-import type { Commitment, Program, TocLeaf } from "@/lib/types";
+import { apiGet, apiPost } from "@/lib/api-client";
+import type { Commitment, DossierDocument, Program, TocLeaf } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
-import { AlertTriangle, FileText, ListChecks, Loader2, Package } from "lucide-react";
+import { AlertTriangle, FileText, ListChecks, Loader2, Package, Upload } from "lucide-react";
+import { useCurrentUser } from "@/lib/user-context";
+import { FileTextInput } from "@/components/ui/FileTextInput";
 
 type PlanResponse = {
   program: Program;
@@ -27,6 +29,16 @@ export default function ContentPlanPage({
   const [data, setData] = useState<PlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const { user } = useCurrentUser();
+  const [docs, setDocs] = useState<DossierDocument[]>([]);
+  const [upload, setUpload] = useState({
+    title: "",
+    type: "Stability Report",
+    excerpt: "",
+    ctdSections: "3.2.P.8",
+    fileName: "",
+  });
+  const [upBusy, setUpBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,6 +48,10 @@ export default function ContentPlanPage({
         `/api/programs/${encodeURIComponent(programId)}`
       );
       setData(res);
+      const room = await apiGet<{ documents: DossierDocument[] }>(
+        `/api/programs/${encodeURIComponent(res.program.id)}/documents`
+      );
+      setDocs(room.documents);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Load failed");
     } finally {
@@ -100,6 +116,10 @@ export default function ContentPlanPage({
                     <p className="mt-1 text-xs text-slate">
                       {program.pathway} · Owner {program.owner} · Due{" "}
                       {formatDate(program.dueDate)}
+                      {program.studyId ? ` · Study ${program.studyId}` : ""}
+                      {program.plannedSubmitDate
+                        ? ` · Submit ${formatDate(program.plannedSubmitDate)}`
+                        : ""}
                     </p>
                   </div>
                   <div className="w-40">
@@ -149,6 +169,117 @@ export default function ContentPlanPage({
               </Card>
             </div>
 
+            <Card>
+              <CardHeader
+                title="Dossier data room"
+                subtitle="Sources uploaded here are bound to this dossier only and retrieved during drafting (M2-14)"
+              />
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="space-y-2">
+                  <FileTextInput
+                    onLoaded={(r) =>
+                      setUpload((u) => ({
+                        ...u,
+                        title: u.title || r.title,
+                        excerpt: r.body,
+                        fileName: r.fileName,
+                      }))
+                    }
+                  />
+                  <input
+                    className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs"
+                    placeholder="Document title"
+                    value={upload.title}
+                    onChange={(e) =>
+                      setUpload({ ...upload, title: e.target.value })
+                    }
+                  />
+                  <input
+                    className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs"
+                    placeholder="Type (CSR, CoA, batch record…)"
+                    value={upload.type}
+                    onChange={(e) =>
+                      setUpload({ ...upload, type: e.target.value })
+                    }
+                  />
+                  <input
+                    className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs"
+                    placeholder="CTD sections (comma-separated)"
+                    value={upload.ctdSections}
+                    onChange={(e) =>
+                      setUpload({ ...upload, ctdSections: e.target.value })
+                    }
+                  />
+                  <textarea
+                    className="w-full rounded-lg border border-line bg-surface-2 p-2 text-xs"
+                    rows={4}
+                    placeholder="Paste source excerpt used for grounding"
+                    value={upload.excerpt}
+                    onChange={(e) =>
+                      setUpload({ ...upload, excerpt: e.target.value })
+                    }
+                  />
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={upBusy || !upload.title || !upload.excerpt}
+                    onClick={async () => {
+                      setUpBusy(true);
+                      try {
+                        await apiPost(
+                          `/api/programs/${program.id}/documents`,
+                          {
+                            ...upload,
+                            ctdSections: upload.ctdSections
+                              .split(",")
+                              .map((s) => s.trim())
+                              .filter(Boolean),
+                            actor: user.name,
+                          }
+                        );
+                        const room = await apiGet<{
+                          documents: DossierDocument[];
+                        }>(`/api/programs/${program.id}/documents`);
+                        setDocs(room.documents);
+                        setUpload({
+                          ...upload,
+                          title: "",
+                          excerpt: "",
+                          fileName: "",
+                        });
+                      } finally {
+                        setUpBusy(false);
+                      }
+                    }}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Add to data room
+                  </Button>
+                </div>
+                <ul className="max-h-56 space-y-1.5 overflow-y-auto text-xs">
+                  {docs.length === 0 && (
+                    <li className="text-slate">
+                      No dossier-specific sources yet. Library sources and SOPs
+                      still apply.
+                    </li>
+                  )}
+                  {docs.map((d) => (
+                    <li
+                      key={d.id}
+                      className="rounded-lg border border-line px-2 py-1.5"
+                    >
+                      <div className="font-medium">{d.title}</div>
+                      <div className="font-mono text-[10px] text-slate">
+                        {d.type} · {d.ctdSections.join(", ") || "unmapped"} ·{" "}
+                        {d.uploadedBy}
+                        {d.fileName ? ` · ${d.fileName}` : ""}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Card>
+
             <Card padding="none">
               <div className="border-b border-line px-4 py-3">
                 <CardHeader
@@ -159,8 +290,15 @@ export default function ContentPlanPage({
               </div>
               {byModule.map(({ module, leaves: modLeaves }) => (
                 <div key={module} className="border-b border-line last:border-0">
-                  <div className="bg-surface-2/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate">
+                  <div
+                    className={cn(
+                      "bg-surface-2/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate",
+                      program.focusModule === module &&
+                        "bg-accent-soft/60 text-accent"
+                    )}
+                  >
                     Module {module}
+                    {program.focusModule === module ? " · focus" : ""}
                   </div>
                   <ul>
                     {modLeaves.length === 0 && (

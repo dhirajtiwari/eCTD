@@ -119,7 +119,13 @@ function programContext(programId: string): string {
     `sequence=${p.sequence}`,
     `ectdVersion=${p.ectdVersion}`,
     `regions=${p.regions.join(",")}`,
-  ].join("\n");
+    p.studyId ? `studyId=${p.studyId}` : "",
+    `dueDate=${p.dueDate}`,
+    p.plannedSubmitDate ? `plannedSubmitDate=${p.plannedSubmitDate}` : "",
+    p.focusModule ? `focusModule=${p.focusModule}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function uid(prefix: string): string {
@@ -285,7 +291,11 @@ async function planNode(state: S): Promise<Partial<S>> {
 }
 
 async function retrieveNode(state: S): Promise<Partial<S>> {
-  const retrieval = retrieveForSection(state.sectionId, state.instruction);
+  const retrieval = retrieveForSection(
+    state.sectionId,
+    state.instruction,
+    state.programId
+  );
   return {
     retrieval,
     sourcesUsed: retrieval.map((r) => r.source.id),

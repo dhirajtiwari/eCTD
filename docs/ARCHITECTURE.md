@@ -27,14 +27,19 @@ UI (App Router pages + command palette)
 | `/audit` | Immutable-style audit + inspection pack |
 | `/governance` | CoU registry + generation events |
 | `/standards` | Health-authority eCTD standards catalog |
+| `/sops` | Company SOP library + official-publication alignment |
+| `/programs/new` | New dossier wizard |
 
 ## API surface
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/programs` | Portfolio list (`?summary=1` for KPIs + commitments + intel) |
+| POST | `/api/programs` | Create dossier (type, study, dates, focus module) |
 | GET | `/api/programs/:id` | Content plan + commitments |
-| GET | `/api/drafts/:sectionId` | Draft blocks, sources, citations, finalization gate |
+| GET/POST | `/api/programs/:id/documents` | Per-dossier data room |
+| GET/POST | `/api/sops` | SOP library; fetch / align / revise / effective-date |
+| GET | `/api/drafts/:sectionId` | Draft blocks, sources, citations (`?programId=` for data-room + SOP retrieval) |
 | PUT | `/api/drafts/:sectionId` | Human edit save |
 | POST | `/api/drafts/:sectionId/generate` | LangGraph: plan → retrieve → LLM draft → LLM critic |
 | POST | `/api/drafts/:sectionId/submit-review` | Enter multi-tier review |
@@ -59,7 +64,7 @@ UI (App Router pages + command palette)
 `src/lib/ai/langgraph-pipeline.ts` (`StateGraph`):
 
 1. **plan** — Orchestrator plans sequence (no substantive prose)  
-2. **retrieve** — Allow-listed sources only (ARC-02)  
+2. **retrieve** — Dossier data-room files → effective SOPs → library (ARC-02; no open web)  
 3. **draft** — Domain specialist via **ChatOpenAI** + structured output (quotes required)  
 4. **verify** — Independent LLM critic (CC-06); node name `verify` (not `critic` — channel collision)  
 5. **Human gate** — multi-tier review; `final` only via signatory e-sign with meaning (M2-25)  

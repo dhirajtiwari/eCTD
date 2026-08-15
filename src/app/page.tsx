@@ -127,11 +127,18 @@ export default function PortfolioDashboard() {
 
         <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-sm font-semibold">Programs</h2>
-              <Button size="sm" variant="ghost" onClick={() => void load()}>
-                Refresh
-              </Button>
+              <div className="flex items-center gap-2">
+                <Link href="/programs/new">
+                  <Button size="sm" variant="primary">
+                    New dossier
+                  </Button>
+                </Link>
+                <Button size="sm" variant="ghost" onClick={() => void load()}>
+                  Refresh
+                </Button>
+              </div>
             </div>
             {programs.map((p) => (
               <Card key={p.id} hover className="!p-4">

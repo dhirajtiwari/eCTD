@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { getDraft, saveHumanEdit } from "@/lib/services/drafts";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ sectionId: string }> }
 ) {
   const { sectionId } = await context.params;
   const decoded = decodeURIComponent(sectionId);
-  return NextResponse.json(getDraft(decoded));
+  const programId =
+    new URL(request.url).searchParams.get("programId") ?? undefined;
+  return NextResponse.json(getDraft(decoded, programId));
 }
 
 export async function PUT(
