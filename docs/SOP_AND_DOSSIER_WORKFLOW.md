@@ -1,6 +1,6 @@
 # SOP library, data room & dossier start — guidelines, market, Aether
 
-**Date:** 2026-08-15  
+**Date:** 2026-08-16 (fixtures + e2e recorded in `TEST_RUN_2026-08-16.md`)  
 
 ## Are the prior HA / export updates done?
 
@@ -96,6 +96,13 @@ HA publication / crawl
 | GET/POST | `/api/programs` (POST = create dossier) |
 | GET/POST | `/api/programs/:id/documents` |
 | GET | `/api/drafts/:sectionId?programId=` (scoped retrieval) |
+
+---
+
+## Test documents
+
+Realistic multi-page fixtures: `fixtures/e2e/` (SOPs + NX-402 protocol, R-4401, spec, CoA, CSR, tox, cover).  
+Run: `npm run test:e2e:realistic`. Results: `docs/TEST_RUN_2026-08-16.md`.
 
 ---
 

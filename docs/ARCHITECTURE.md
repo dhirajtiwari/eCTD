@@ -1,6 +1,6 @@
 # Architecture — Aether eCTD Platform
 
-**Living architecture for the running app.** See also `CURRENT_STATE.md` for product-level status.
+**Living architecture for the running app.** See `CURRENT_STATE.md` for product status and `TEST_RUN_2026-08-16.md` for the last e2e + audit locations.
 
 ## Layers
 

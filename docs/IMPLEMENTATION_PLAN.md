@@ -1,7 +1,9 @@
 # Implementation Plan — Dossier Workflow Hardening
 
-**Date:** 2026-08-12  
+**Date:** 2026-08-16 (SOP/data-room/fixtures complete; P0–P5 + P3.x + P4.x done as demo)  
 **Goal:** Make the Aether eCTD scaffold a trustworthy end-to-end demo of regulatory dossier processing: multi-program, multi-section drafting, multi-tier review with e-sign finalization, validation, package assembly/download, and live audit — all API-backed and tested.
+
+**Latest test record:** [`TEST_RUN_2026-08-16.md`](TEST_RUN_2026-08-16.md) — realistic suite 55/55, platform suite 67/67.
 
 ## Scope (in)
 
@@ -62,3 +64,20 @@ Extends P0–P5 with GAP-priority capabilities:
 | P2.3 | Lifecycle cumulative preview | `/lifecycle/:id` as-agency-sees + set lifecycle op + archive sequence |
 | P2.4 | Role switcher + MFA e-sign UI | Sidebar act-as; signatory requires MFA checkbox + meaning |
 | P2.5 | Tests | Extended E2E green; production server for review |
+
+## Phase 4 — SOP library, dossier start, fixtures (2026-08-16)
+
+| Phase | Deliverable | Acceptance | Status |
+|---|---|---|---|
+| P4.1 | SOP library | `/sops` upload, fetch official pubs, align, revise, mark effective | **Done** |
+| P4.2 | Dossier wizard + data room | `/programs/new`; per-program documents; retrieval isolation | **Done** |
+| P4.3 | SOP version pin | Generate records `sopVersionsUsed` (M1-17) | **Done** |
+| P4.4 | Realistic fixtures | `fixtures/e2e/` multi-page SOPs + NX-402 CMC/CSR/tox/admin | **Done** |
+| P4.5 | E2E | `npm run test:e2e:realistic` green; results in `TEST_RUN_2026-08-16.md` | **Done** |
+
+### Still open (enterprise, not demo)
+
+- Live HA website crawl, QMS training gate, Veeva/EDMS connectors  
+- Postgres + blob store + WORM audit (replace `.data/store.json`)  
+- Agency-certified validator and gateway  
+- MFA IdP e-sign, CSV/CSA package

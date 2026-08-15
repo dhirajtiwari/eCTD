@@ -1,6 +1,6 @@
 # Current Application State — Aether eCTD Platform
 
-**As of:** 2026-08-15 (SOP library + dossier wizard + HA-aligned drafting)  
+**As of:** 2026-08-16 (SOP library + dossier wizard + NX-402 fixture e2e)  
 **Repo:** https://github.com/dhirajtiwari/eCTD  
 **Runtime:** Next.js 16 App Router · React 19 · TypeScript · Tailwind 4  
 
@@ -184,5 +184,23 @@ npm run dev                  # http://localhost:3000
 | `eCTD-Agentic-AI-Platform-UX-UI-Design.md` | Original UX handoff (**as-is**) |
 | `ui-reference-screenshots/` | Visual reference pack |
 | `ENTERPRISE_eCTD_MARKET_AND_GUIDELINES_RESEARCH.md` | Global eCTD guidelines, market tools, enterprise roadmap |
+| `SOP_AND_DOSSIER_WORKFLOW.md` | SOP + data-room flow vs GxP and market tools |
+| `TEST_RUN_2026-08-16.md` | Last e2e results + where audits live |
+| `REGULATION_REVIEW_2026-08.md` | HA catalog review log (15 Aug) |
 
-Original feature/UX specs describe **target product scope**. This file describes **implemented demo scope**. Use both: specs for roadmap, CURRENT_STATE for engineering handoff of the running app. For competitive positioning and HA timelines, use the enterprise research document.
+Original feature/UX specs describe **target product scope** and are kept **as-is**. This file describes **implemented demo scope**. Use both: specs for roadmap, CURRENT_STATE for the running app.
+
+---
+
+## 11. Tests and audits (where to look)
+
+| Kind | Location |
+|---|---|
+| Last recorded run | [`TEST_RUN_2026-08-16.md`](TEST_RUN_2026-08-16.md) — 55/55 realistic, 67/67 platform |
+| How to re-run | `npm run test:e2e:realistic` then `npm run test:e2e` (dev server up) |
+| Fixture documents | `fixtures/e2e/` |
+| Live audit UI | `/audit` · inspection pack `GET /api/audit?pack=1&entityId=3.2.P.8` |
+| Generation events | `/governance` · `GET /api/governance?events=1` |
+| Local snapshot | `.data/store.json` (gitignored; **reset by e2e**) |
+
+E2e scripts call `POST /api/system/reset`. The durable evidence of a passing run is this repo’s test-run markdown, not the leftover store.

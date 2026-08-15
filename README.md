@@ -34,6 +34,7 @@ npm run test:e2e:realistic   # NX-402 fixtures: SOPs + data room + draft + ZIP
 | [`ECTD_DOCUMENT_STANDARDS.md`](docs/ECTD_DOCUMENT_STANDARDS.md) | FDA/ICH leaf PDF rules + ZIP package layout |
 | [`GAP_ANALYSIS.md`](docs/GAP_ANALYSIS.md) | Spec vs 2026 regulatory practice gaps |
 | [`IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Hardening plan & acceptance criteria |
+| [`TEST_RUN_2026-08-16.md`](docs/TEST_RUN_2026-08-16.md) | Last e2e results + where audits live |
 | [`eCTD-Agentic-AI-Platform-Feature-Spec.md`](docs/eCTD-Agentic-AI-Platform-Feature-Spec.md) | Original engineering handoff (**target** scope) |
 | [`eCTD-Agentic-AI-Platform-UX-UI-Design.md`](docs/eCTD-Agentic-AI-Platform-UX-UI-Design.md) | Original UX handoff (**target** IA/design) |
 | [`ui-reference-screenshots/`](docs/ui-reference-screenshots/) | Visual ground truth (12 PNGs) |

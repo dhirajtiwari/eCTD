@@ -1,5 +1,7 @@
 # Regulation Review Log — 2026-08-15
 
+Later product work (SOP library, dossier data room, NX-402 fixtures, e2e) is recorded in `CURRENT_STATE.md`, `SOP_AND_DOSSIER_WORKFLOW.md`, and `TEST_RUN_2026-08-16.md`. This file remains the HA-catalog review from 15 Aug.
+
 Review of Aether eCTD codebase + docs against **public** FDA, EMA, ICH, PMDA, Health Canada, Swissmedic, and MHRA eCTD materials current as of mid-August 2026.
 
 ## Findings applied in this refresh
