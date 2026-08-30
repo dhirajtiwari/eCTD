@@ -66,7 +66,7 @@ export const SpecialistDraftSchema = z.object({
   paragraphs: z
     .array(DraftParagraphSchema)
     .min(1)
-    .max(8)
+    .max(16)
     .describe("Ordered narrative blocks for the submission leaf"),
   includeProgrammaticTable: z
     .boolean()
@@ -85,7 +85,9 @@ export const SpecialistDraftSchema = z.object({
   formattingNotes: z
     .string()
     .nullable()
-    .describe("Brief note on ICH/FDA style choices applied, or null"),
+    .describe(
+      "Brief note on ICH and regional (FDA/EMA/PMDA/MHRA/HC) style choices and requirement IDs applied, or null"
+    ),
 });
 
 export type SpecialistDraftLLM = z.infer<typeof SpecialistDraftSchema>;

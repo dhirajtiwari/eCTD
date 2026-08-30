@@ -16,8 +16,11 @@ import {
   tocLeaves,
   validationIssues,
   commitments,
+  correspondence,
 } from "@/lib/data/mock";
 import { COU_SEED } from "@/lib/data/cou-registry";
+import { loadGuidanceDocuments } from "@/lib/data/guidance-corpus";
+import { mergeRegulatoryPins } from "@/lib/data/regulatory-pins";
 import type {
   AgentActivity,
   AuditEvent,
@@ -31,6 +34,7 @@ import type {
   TocLeaf,
   ValidationIssue,
   Commitment,
+  Correspondence,
   SectionStatus,
   GenerationEvent,
   CouRegistryEntry,
@@ -40,6 +44,7 @@ import type {
   SopDocument,
   SopAlignmentFinding,
   DossierDocument,
+  RegulatoryPin,
 } from "@/lib/types";
 import { seedSops } from "@/lib/data/sops";
 
@@ -62,6 +67,7 @@ type PersistShape = {
   auditEvents: AuditEvent[];
   agentActivity: AgentActivity[];
   commitments: Commitment[];
+  correspondence: Correspondence[];
   sectionStatus: Record<string, SectionStatus>;
   reviewComments: ReviewComment[];
   assembledPackages: Record<string, unknown>;
@@ -75,6 +81,7 @@ type PersistShape = {
   sopFindings: SopAlignmentFinding[];
   dossierDocs: DossierDocument[];
   programTocs: Record<string, TocLeaf[]>;
+  regulatoryPins: RegulatoryPin[];
 };
 
 class MemoryStore {
@@ -93,6 +100,7 @@ class MemoryStore {
   auditEvents: AuditEvent[] = clone(auditEvents);
   agentActivity: AgentActivity[] = clone(agentActivity);
   commitments: Commitment[] = clone(commitments);
+  correspondence: Correspondence[] = clone(correspondence);
   sectionStatus: Record<string, SectionStatus> = {
     "3.2.P.8": "drafting",
     "2.5": "flagged",
@@ -118,6 +126,10 @@ class MemoryStore {
   assembledPackages: Record<string, unknown> = {};
   generationEvents: GenerationEvent[] = [];
   couRegistry: CouRegistryEntry[] = clone(COU_SEED);
+  pdfChecks: Record<
+    string,
+    { name: string; status: "pass" | "warn" | "fail"; detail?: string }[]
+  > = {};
   leafKeywords: LeafKeywordAssignment[] = [];
   hyperlinks: Record<string, HyperlinkEdge[]> = {};
   sequences: SequenceRecord[] = [];
@@ -126,6 +138,7 @@ class MemoryStore {
   sopFindings: SopAlignmentFinding[] = [];
   dossierDocs: DossierDocument[] = [];
   programTocs: Record<string, TocLeaf[]> = {};
+  regulatoryPins: RegulatoryPin[] = [];
 
   constructor() {
     this.hydrate();
@@ -144,6 +157,46 @@ class MemoryStore {
     this.sequences ??= [];
     this.stfGenerated ??= {};
     this.assembledPackages ??= {};
+    this.regulatoryPins ??= [];
+    this.mergeCatalogUpgrades();
+  }
+
+  /** Pick up newly authored catalog rows without wiping a hydrated snapshot. */
+  private mergeCatalogUpgrades() {
+    const haveReq = new Set(this.requirements.map((r) => r.id));
+    for (const row of requirements) {
+      if (!haveReq.has(row.id)) {
+        this.requirements = [...this.requirements, clone(row)];
+        haveReq.add(row.id);
+      }
+    }
+    const seedProgram: Record<string, string> = {
+      "R-2291": "prg-nx-401",
+      "STP-DP-019": "prg-nx-401",
+      "LIMS-STAB-4421": "prg-nx-401",
+      "PH-88": "prg-nx-401",
+      "SPEC-DP-50": "prg-nx-401",
+      "CSR-301": "prg-nx-401",
+      "ADaM-PFS": "prg-nx-401",
+      "TOX-RPT-12": "prg-nx-401",
+      "RIM-APP-NX": "prg-nx-401",
+      "COV-TMP-01": "prg-nx-401",
+      "M3-QOS-SRC": "prg-nx-401",
+    };
+    this.sources = this.sources.map((s) =>
+      !s.programId && seedProgram[s.id]
+        ? { ...s, programId: seedProgram[s.id] }
+        : s
+    );
+
+    // Corpus B is catalog-owned: always refresh from data/guidance/*.md.
+    const guidance = loadGuidanceDocuments();
+    const seedIds = new Set(guidance.map((g) => g.id));
+    const kept = this.sources.filter(
+      (s) => s.system !== "GUIDANCE" || !seedIds.has(s.id)
+    );
+    this.sources = [...kept, ...guidance.map((g) => clone(g))];
+    this.regulatoryPins = mergeRegulatoryPins(this.regulatoryPins ?? []);
   }
 
   private hydrate() {
@@ -162,6 +215,7 @@ class MemoryStore {
       if (data.auditEvents) this.auditEvents = data.auditEvents;
       if (data.agentActivity) this.agentActivity = data.agentActivity;
       if (data.commitments) this.commitments = data.commitments;
+      if (data.correspondence) this.correspondence = data.correspondence;
       if (data.sectionStatus) this.sectionStatus = data.sectionStatus;
       if (data.reviewComments) this.reviewComments = data.reviewComments;
       if (data.assembledPackages)
@@ -176,6 +230,7 @@ class MemoryStore {
       if (data.sopFindings) this.sopFindings = data.sopFindings;
       if (data.dossierDocs) this.dossierDocs = data.dossierDocs;
       if (data.programTocs) this.programTocs = data.programTocs;
+      if (data.regulatoryPins) this.regulatoryPins = data.regulatoryPins;
     } catch {
       // corrupt snapshot — keep seed
     }
@@ -200,6 +255,7 @@ class MemoryStore {
         auditEvents: this.auditEvents,
         agentActivity: this.agentActivity,
         commitments: this.commitments,
+        correspondence: this.correspondence,
         sectionStatus: this.sectionStatus,
         reviewComments: this.reviewComments,
         assembledPackages: this.assembledPackages,
@@ -213,6 +269,7 @@ class MemoryStore {
         sopFindings: this.sopFindings,
         dossierDocs: this.dossierDocs,
         programTocs: this.programTocs,
+        regulatoryPins: this.regulatoryPins,
       };
       fs.writeFileSync(STORE_FILE, JSON.stringify(payload, null, 2), "utf8");
     } catch {
@@ -283,6 +340,7 @@ class MemoryStore {
     this.auditEvents = clone(auditEvents);
     this.agentActivity = clone(agentActivity);
     this.commitments = clone(commitments);
+    this.correspondence = clone(correspondence);
     this.sectionStatus = {
       "3.2.P.8": "drafting",
       "2.5": "flagged",
@@ -301,6 +359,8 @@ class MemoryStore {
     this.sopFindings = [];
     this.dossierDocs = [];
     this.programTocs = {};
+    this.regulatoryPins = [];
+    this.mergeCatalogUpgrades();
     this.persist();
   }
 }
@@ -308,6 +368,9 @@ class MemoryStore {
 const globalForStore = globalThis as unknown as { __ectdStore?: MemoryStore };
 
 const cached = globalForStore.__ectdStore;
+if (cached) {
+  Object.setPrototypeOf(cached, MemoryStore.prototype);
+}
 export const store =
   cached && typeof cached.ensureCollections === "function"
     ? cached

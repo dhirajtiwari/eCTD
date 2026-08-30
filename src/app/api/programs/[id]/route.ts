@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { getContentPlan, getProgram, listCommitments } from "@/lib/services/programs";
+import {
+  getContentPlan,
+  getProgram,
+  listCommitments,
+  listCorrespondence,
+} from "@/lib/services/programs";
 
 export async function GET(
   _request: Request,
@@ -12,10 +17,16 @@ export async function GET(
     if (!program) {
       return NextResponse.json({ error: "Program not found" }, { status: 404 });
     }
-    return NextResponse.json({ program, leaves: [], commitments: listCommitments(program.id) });
+    return NextResponse.json({
+      program,
+      leaves: [],
+      commitments: listCommitments(program.id),
+      correspondence: listCorrespondence(program.id),
+    });
   }
   return NextResponse.json({
     ...plan,
     commitments: listCommitments(plan.program.id),
+    correspondence: listCorrespondence(plan.program.id),
   });
 }

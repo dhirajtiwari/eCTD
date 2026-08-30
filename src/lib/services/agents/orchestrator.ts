@@ -7,6 +7,7 @@ import type { AgentActivity, DraftBlock } from "@/lib/types";
 import { recordAudit } from "../audit";
 import { inferDomain, type DraftDomain } from "@/lib/section-meta";
 import { getCouForDomain, recordGenerationEvent } from "../governance";
+import { snapshotCredibility } from "@/lib/ai/credibility";
 import {
   runLangGraphDraftPipeline,
   type LangGraphPipelineResult,
@@ -16,6 +17,8 @@ import { draftByDomain } from "./specialists";
 import { retrieveForSection } from "./retrieval";
 import { runCriticPass, type CriticReport } from "./critic";
 import { sopSnapshotForSection } from "../sops";
+import { snapshotEffectivePins } from "../regulatory-pins";
+import { countWords } from "@/lib/utils";
 
 export interface OrchestrationResult {
   sectionId: string;
@@ -135,7 +138,12 @@ async function orchestrateWithLangGraph(input: {
       .map((b) => b.content.slice(0, 120))
       .join(" | ")
       .slice(0, 500),
+    generatedWordCount: countWords(
+      result.blocks.map((b) => b.content ?? "").join(" ")
+    ),
     sopVersionsUsed: sopSnapshotForSection(input.sectionId),
+    regulatoryPinsUsed: snapshotEffectivePins(),
+    credibilitySnapshot: snapshotCredibility(cou),
   });
 
   store.persist();
@@ -285,7 +293,12 @@ async function orchestrateDeterministicFallback(input: {
     criticPassed: critic.passed,
     criticFindings: critic.findings.length,
     rawOutputSummary: `FALLBACK: ${reason}`,
+    generatedWordCount: countWords(
+      draft.blocks.map((b) => b.content ?? "").join(" ")
+    ),
     sopVersionsUsed: sopSnapshotForSection(sectionId),
+    regulatoryPinsUsed: snapshotEffectivePins(),
+    credibilitySnapshot: snapshotCredibility(cou),
   });
   store.persist();
 

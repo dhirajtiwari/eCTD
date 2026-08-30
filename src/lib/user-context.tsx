@@ -8,14 +8,19 @@ import {
   useMemo,
   useState,
 } from "react";
-import { USERS, type AppUser } from "./users";
-
-const STORAGE_KEY = "aether-ectd-user-id";
+import { USERS, USER_STORAGE_KEY, type AppUser } from "./users";
+import {
+  hasCapability,
+  type Capability,
+  type RoleId,
+} from "./rbac";
 
 type Ctx = {
   user: AppUser;
+  roleId: RoleId;
   setUserId: (id: string) => void;
   users: AppUser[];
+  can: (cap: Capability) => boolean;
 };
 
 const UserContext = createContext<Ctx | null>(null);
@@ -25,7 +30,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(USER_STORAGE_KEY);
       if (saved && USERS.some((u) => u.id === saved)) {
         setUserIdState(saved);
       }
@@ -37,7 +42,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const setUserId = useCallback((id: string) => {
     setUserIdState(id);
     try {
-      localStorage.setItem(STORAGE_KEY, id);
+      localStorage.setItem(USER_STORAGE_KEY, id);
     } catch {
       /* ignore */
     }
@@ -48,9 +53,14 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     [userId]
   );
 
+  const can = useCallback(
+    (cap: Capability) => hasCapability(user.roleId, cap),
+    [user.roleId]
+  );
+
   const value = useMemo(
-    () => ({ user, setUserId, users: USERS }),
-    [user, setUserId]
+    () => ({ user, roleId: user.roleId, setUserId, users: USERS, can }),
+    [user, setUserId, can]
   );
 
   return (
@@ -61,10 +71,13 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 export function useCurrentUser() {
   const ctx = useContext(UserContext);
   if (!ctx) {
+    const user = USERS[0];
     return {
-      user: USERS[0],
+      user,
+      roleId: user.roleId,
       setUserId: (_id: string) => {},
       users: USERS,
+      can: (cap: Capability) => hasCapability(user.roleId, cap),
     };
   }
   return ctx;

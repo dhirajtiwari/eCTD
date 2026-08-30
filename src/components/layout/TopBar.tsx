@@ -1,24 +1,39 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Bell, Search, Sparkles } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Bell, Menu, Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { apiGet } from "@/lib/api-client";
 import type { AgentActivity } from "@/lib/types";
+import { Can } from "./Can";
+import { ThemeToggle } from "./ThemeToggle";
+import { Breadcrumb } from "./Breadcrumb";
+import { useCurrentUser } from "@/lib/user-context";
+import { stepFromPathForRole, workflowForRole } from "@/lib/rbac";
+import Link from "next/link";
 
 export function TopBar({
   title,
   subtitle,
   onCommandOpen,
+  onMenu,
   actions,
 }: {
   title: string;
   subtitle?: string;
   onCommandOpen?: () => void;
+  onMenu?: () => void;
   actions?: React.ReactNode;
 }) {
   const [live, setLive] = useState(0);
+  const pathname = usePathname();
+  const { roleId } = useCurrentUser();
+  const steps = workflowForRole(roleId);
+  const current = stepFromPathForRole(roleId, pathname);
+  const stepIdx = steps.findIndex((s) => s.id === current);
+  const stepLabel =
+    stepIdx >= 0 ? `Step ${stepIdx + 1} of ${steps.length}` : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -46,50 +61,81 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-line/80 bg-surface/80 px-5 backdrop-blur-xl">
-      <div className="min-w-0">
-        <h1 className="font-display text-[15px] font-semibold tracking-tight text-ink truncate">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="truncate text-[11px] text-slate">{subtitle}</p>
-        )}
+    <header className="sticky top-0 z-40 flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-line/80 bg-surface/80 px-3 py-2 backdrop-blur-xl md:px-5">
+      <div className="flex min-w-0 items-start gap-2">
+        <button
+          type="button"
+          className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-slate hover:text-ink md:hidden"
+          aria-label="Open navigation"
+          onClick={onMenu}
+        >
+          <Menu className="h-4 w-4" />
+        </button>
+        <div className="min-w-0">
+          <Breadcrumb />
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate font-display text-title font-semibold tracking-tight text-ink">
+              {title}
+            </h1>
+            {stepLabel && (
+              <span className="hidden text-meta text-slate sm:inline">
+                {stepLabel}
+              </span>
+            )}
+            {live > 0 && (
+              <span
+                className="hidden text-meta text-slate-soft sm:inline"
+                title={`${live} agents running`}
+              >
+                · {live} running
+              </span>
+            )}
+          </div>
+          {subtitle && (
+            <p className="hidden truncate text-meta text-slate sm:block">
+              {subtitle}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center gap-2">
-        {live > 0 && (
-          <div className="mr-1 hidden items-center gap-1.5 rounded-full border border-accent/20 bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-accent sm:flex">
-            <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-accent" />
-            {live} agents active
-          </div>
-        )}
-
         <button
           type="button"
           onClick={onCommandOpen}
           aria-label="Open command palette"
-          className="hidden h-8 items-center gap-2 rounded-lg border border-line bg-surface-2/80 px-2.5 text-xs text-slate transition-colors hover:border-line-strong hover:text-ink md:flex"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-2/80 text-slate hover:text-ink md:hidden"
+        >
+          <Search className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onCommandOpen}
+          aria-label="Open command palette"
+          className="hidden h-8 items-center gap-2 rounded-lg border border-line bg-surface-2/80 px-2.5 text-meta text-slate transition-colors hover:border-line-strong hover:text-ink md:flex"
         >
           <Search className="h-3.5 w-3.5" />
           <span>Search</span>
-          <kbd className="ml-2 rounded border border-line bg-surface px-1 font-mono text-[10px] text-slate-soft">
+          <kbd className="ml-2 rounded border border-line bg-surface px-1 font-mono text-meta text-slate-soft">
             ⌘K
           </kbd>
         </button>
 
-        <Link href="/guidelines">
-          <Button size="sm" variant="ghost" title="Notifications / change feed">
-            <Bell className="h-4 w-4" aria-hidden />
-            <span className="sr-only">Notifications</span>
-          </Button>
-        </Link>
+        <ThemeToggle />
 
-        <Link href="/requirements">
-          <Button size="sm" variant="secondary">
-            <Sparkles className="h-3.5 w-3.5" />
-            Ask a requirement
-          </Button>
-        </Link>
+        <Can cap="guidelines.view">
+          <Link href="/guidelines">
+            <Button
+              size="sm"
+              variant="ghost"
+              title="Notifications / change feed"
+              aria-label="Notifications / guidance change feed"
+            >
+              <Bell className="h-4 w-4" aria-hidden />
+              <span className="sr-only">Notifications</span>
+            </Button>
+          </Link>
+        </Can>
 
         {actions}
       </div>

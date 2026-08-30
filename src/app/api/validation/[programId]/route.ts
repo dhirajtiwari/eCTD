@@ -5,6 +5,8 @@ import {
   markGatewayExport,
   runValidationSuite,
 } from "@/lib/services/validation";
+import { runSchemaValidation } from "@/lib/services/schema-validation";
+import { runPdfTechnicalChecks } from "@/lib/services/pdf-validation";
 import {
   assignLeafKeyword,
   ensureKeywordsForToc,
@@ -14,6 +16,14 @@ import {
   ICH_CV_PACKAGE,
 } from "@/lib/services/publishing-extras";
 import { cumulativePreview } from "@/lib/services/lifecycle";
+import { gateApi } from "@/lib/rbac-api";
+
+/** Synchronous rules + structural checks, then async schema + PDF validation merged in. */
+async function runValidationWithSchema(programId: string) {
+  runValidationSuite(programId);
+  await runPdfTechnicalChecks(programId);
+  return runSchemaValidation(programId);
+}
 
 export async function GET(
   request: Request,
@@ -39,6 +49,8 @@ export async function POST(
 ) {
   const { programId } = await context.params;
   const body = await request.json().catch(() => ({}));
+  const denied = gateApi(request, new URL(request.url).pathname, "POST", body);
+  if (denied) return denied;
   const action = body.action ?? "validate";
   const actor = body.actor ?? "Mei Okada";
 
@@ -126,5 +138,5 @@ export async function POST(
     return NextResponse.json(result);
   }
 
-  return NextResponse.json(runValidationSuite(programId));
+  return NextResponse.json(await runValidationWithSchema(programId));
 }

@@ -1,9 +1,11 @@
 import type { ReviewTier } from "./types";
+import type { RoleId } from "./rbac";
 
 export interface AppUser {
   id: string;
   name: string;
   role: string;
+  roleId: RoleId;
   initials: string;
   org: string;
   defaultTier?: ReviewTier;
@@ -14,6 +16,7 @@ export const USERS: AppUser[] = [
     id: "u-priya",
     name: "Priya Shah",
     role: "Regulatory Medical Writer",
+    roleId: "writer",
     initials: "PS",
     org: "Aether Bio",
     defaultTier: "author",
@@ -22,6 +25,7 @@ export const USERS: AppUser[] = [
     id: "u-daniel",
     name: "Daniel Okonkwo",
     role: "CMC Author",
+    roleId: "cmc",
     initials: "DO",
     org: "Aether Bio",
     defaultTier: "scientific",
@@ -30,6 +34,7 @@ export const USERS: AppUser[] = [
     id: "u-mei",
     name: "Mei Okada",
     role: "Publishing Specialist",
+    roleId: "publisher",
     initials: "MO",
     org: "Aether Bio",
   },
@@ -37,6 +42,7 @@ export const USERS: AppUser[] = [
     id: "u-sarah",
     name: "Sarah Chen",
     role: "Regulatory Lead",
+    roleId: "lead",
     initials: "SC",
     org: "Aether Bio",
     defaultTier: "regulatory_lead",
@@ -45,6 +51,7 @@ export const USERS: AppUser[] = [
     id: "u-arjun",
     name: "Arjun Mehta",
     role: "QA / Compliance",
+    roleId: "qa",
     initials: "AM",
     org: "Aether Bio",
     defaultTier: "signatory",
@@ -53,10 +60,26 @@ export const USERS: AppUser[] = [
     id: "u-elena",
     name: "Elena Voss",
     role: "Regulatory Intelligence",
+    roleId: "intel",
     initials: "EV",
     org: "Aether Bio",
   },
 ];
+
+export const USER_STORAGE_KEY = "aether-ectd-user-id";
+
+export function userById(id: string | undefined | null): AppUser | undefined {
+  if (!id) return undefined;
+  return USERS.find((u) => u.id === id);
+}
+
+export function userByName(name: string | undefined | null): AppUser | undefined {
+  if (!name) return undefined;
+  const n = name.trim().toLowerCase();
+  return USERS.find(
+    (u) => u.name.toLowerCase() === n || n.startsWith(u.name.toLowerCase())
+  );
+}
 
 export const currentUser = USERS[0];
 

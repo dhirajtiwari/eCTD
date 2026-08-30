@@ -1,6 +1,6 @@
 /**
  * Versioned health-authority eCTD standards catalog.
- * Reviewed against public FDA / EMA / ICH / PMDA / HC sources as of 2026-08-15.
+ * Reviewed against public FDA / EMA / ICH / PMDA / HC sources as of 2026-08-22.
  *
  * Dates are planning signals from official pages and should be re-verified
  * against primary notices before customer commitments.
@@ -32,16 +32,19 @@ export interface HaStandardEntry {
   gateway: string;
   pageSize: "US Letter" | "A4" | "region-specific";
   forwardCompatibility?: string;
+  /** Latest AI-for-regulatory directive from this authority, if any (STD-02). */
+  aiDirective?: string;
   primaryUrl: string;
   lastReviewed: string;
 }
 
-export const CATALOG_REVIEW_DATE = "2026-08-15";
+export const CATALOG_REVIEW_DATE = "2026-08-30";
 
 export const ICH_ECTD_V4 = {
   name: "ICH eCTD v4.0",
-  implementationGuidePackage: "v1.6 (FDA date-support began 2025-02-21)",
-  controlledVocabularyPackage: "ICH eCTD v4.0 CV Package v1.0",
+  implementationGuidePackage:
+    "v1.7 (endorsed June 2026; FDA date-support for prior IG began 2025-02-21)",
+  controlledVocabularyPackage: "ICH eCTD v4.0 CV Package v1.0.3 (endorsed June 2026)",
   fileFormatSpec: "eCTD File Format Specifications v9.2",
   m8SupportPackageUpdate: "ICH M8 updated support package published 2026-07-30",
   url: "https://ich.org/page/ich-electronic-common-technical-document-ectd-v40",
@@ -54,7 +57,7 @@ export const HA_STANDARDS: HaStandardEntry[] = [
     ectd322: "accepted",
     ectd40: "accepted",
     ectd40Notes:
-      "M8 eCTD v4.0 Implementation Guide + CV + schema. Support package updated July 2026.",
+      "M8 eCTD v4.0 IG v1.7 + CV v1.0.3 + schema. Support package updated July 2026.",
     module1: "Regional — ICH covers Modules 2–5 common content",
     validationPack: "ICH eCTD v4.0 validation criteria (regional packs complement)",
     cvPackage: ICH_ECTD_V4.controlledVocabularyPackage,
@@ -75,12 +78,14 @@ export const HA_STANDARDS: HaStandardEntry[] = [
     validationPack:
       "Specifications for eCTD Validation Criteria (v3.2.2 PDF 4.5 dated 2025-10-20; v4.0 criteria published separately)",
     validationPackDate: "2025-10-20",
-    cvPackage: "ICH CV Package v1.0 (FDA date-support began 2025-02-21)",
-    implementationGuide: "ICH IG Package v1.6 + FDA regional M1 IG",
+    cvPackage: "ICH CV Package v1.0.3 (FDA date-support for CV began 2025-02-21)",
+    implementationGuide: "ICH IG Package v1.7 + FDA regional M1 IG",
     gateway: "FDA Electronic Submissions Gateway (ESG)",
     pageSize: "US Letter",
     forwardCompatibility:
       "Not available. Only new applications may start in v4.0; existing v3.2.2 lifecycles stay on v3 until FDA enables FC.",
+    aiDirective:
+      "Draft guidance 'Considerations for the Use of AI to Support Regulatory Decision-Making for Drug and Biological Products' (FDA-2024-D-4689, Jan 2025): 7-step risk-based credibility framework; model risk = influence x consequence. Verify finalization before filing.",
     primaryUrl:
       "https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/electronic-common-technical-document-ectd",
     lastReviewed: CATALOG_REVIEW_DATE,
@@ -100,6 +105,8 @@ export const HA_STANDARDS: HaStandardEntry[] = [
     gateway: "EMA eSubmission Gateway / Web Client (delivery file required)",
     pageSize: "A4",
     forwardCompatibility: "CAP forward-compatibility pilot running since March 2026 (technical challenges reported).",
+    aiDirective:
+      "Reflection paper on the use of AI in the medicinal product lifecycle (EMA/CHMP/CVMP/83833/2023, final Sep 2024): risk-based, human oversight, data governance, transparency. Plus EMA/HMA guiding principles on LLMs in regulatory science.",
     primaryUrl: "https://esubmission.ema.europa.eu/eCTD%20NMV/eCTD.html",
     lastReviewed: CATALOG_REVIEW_DATE,
   },
@@ -145,6 +152,8 @@ export const HA_STANDARDS: HaStandardEntry[] = [
     validationPack: "MHRA eCTD validation (UK)",
     gateway: "MHRA submissions portal",
     pageSize: "A4",
+    aiDirective:
+      "MHRA AI regulatory strategy + AI Airlock sandbox (2024-2025): pro-innovation, transparency and human-accountability expectations; UK diverges from EMA.",
     primaryUrl: "https://www.gov.uk/government/organisations/medicines-and-healthcare-products-regulatory-agency",
     lastReviewed: CATALOG_REVIEW_DATE,
   },
@@ -207,6 +216,48 @@ export const ICH_V4_KEYWORD_BUCKETS = [
 
 export function haForRegion(region: string): HaStandardEntry | undefined {
   return HA_STANDARDS.find((h) => h.authority === region);
+}
+
+export type PageSizeName = "US Letter" | "A4";
+
+export interface PageGeometry {
+  name: PageSizeName;
+  width: number;
+  height: number;
+  widthIn: number;
+  heightIn: number;
+  widthMm: number;
+  heightMm: number;
+}
+
+export const PAGE_GEOMETRY: Record<PageSizeName, PageGeometry> = {
+  "US Letter": {
+    name: "US Letter",
+    width: 612,
+    height: 792,
+    widthIn: 8.5,
+    heightIn: 11,
+    widthMm: 215.9,
+    heightMm: 279.4,
+  },
+  A4: {
+    name: "A4",
+    width: 595.28,
+    height: 841.89,
+    widthIn: 8.27,
+    heightIn: 11.69,
+    widthMm: 210,
+    heightMm: 297,
+  },
+};
+
+/** Lead-region page size for common CTD leaves (Modules 2–5 follow the first listed region). */
+export function pageGeometryForProgram(program: {
+  regions: string[];
+}): PageGeometry {
+  const lead = program.regions[0] ?? "FDA";
+  const ha = haForRegion(lead);
+  return ha?.pageSize === "A4" ? PAGE_GEOMETRY.A4 : PAGE_GEOMETRY["US Letter"];
 }
 
 export function catalogSummary() {

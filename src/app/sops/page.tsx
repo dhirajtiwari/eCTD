@@ -11,9 +11,14 @@ import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/lib/user-context";
 import { FileUp, Radio, RefreshCw } from "lucide-react";
 import { NextStepBanner } from "@/components/layout/NextStepBanner";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ToastBar } from "@/components/ui/Toast";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
 
 export default function SopsPage() {
-  const { user } = useCurrentUser();
+  const { user, can } = useCurrentUser();
+  const canManageSops = can("sops.manage");
   const [sops, setSops] = useState<SopDocument[]>([]);
   const [findings, setFindings] = useState<SopAlignmentFinding[]>([]);
   const [busy, setBusy] = useState(false);
@@ -21,6 +26,7 @@ export default function SopsPage() {
   const [revisingId, setRevisingId] = useState<string | null>(null);
   const [reviseBody, setReviseBody] = useState("");
   const [reviseVersion, setReviseVersion] = useState("");
+  const [effectiveId, setEffectiveId] = useState<string | null>(null);
   const [form, setForm] = useState({
     code: "",
     title: "",
@@ -114,6 +120,7 @@ export default function SopsPage() {
         actor: user.name,
       });
       setToast("SOP marked effective — now retrieved during drafting");
+      setEffectiveId(null);
       await load();
     } catch (e) {
       setToast(e instanceof Error ? e.message : "Status update failed");
@@ -148,9 +155,7 @@ export default function SopsPage() {
       subtitle="Step 1 — upload internal procedures. Drafting only uses SOPs marked effective."
     >
       {toast && (
-        <div className="border-b border-accent/20 bg-accent-soft/40 px-4 py-2 text-center text-xs text-accent">
-          {toast}
-        </div>
+        <ToastBar message={toast} tone="info" onDismiss={() => setToast(null)} />
       )}
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
         <NextStepBanner
@@ -175,7 +180,7 @@ export default function SopsPage() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={busy}
+                  disabled={busy || !canManageSops}
                   onClick={() => void fetchPubs()}
                 >
                   <Radio className="h-3.5 w-3.5" />
@@ -184,7 +189,7 @@ export default function SopsPage() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={busy}
+                  disabled={busy || !canManageSops}
                   onClick={() => void align()}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
@@ -193,6 +198,14 @@ export default function SopsPage() {
               </div>
             </div>
             <ul className="divide-y divide-line">
+              {sops.length === 0 && (
+                <li className="px-4 py-6">
+                  <EmptyState title="No SOPs uploaded">
+                    Upload your first procedure on the right. Drafting only
+                    uses SOPs marked effective.
+                  </EmptyState>
+                </li>
+              )}
               {sops.map((s) => (
                 <li key={s.id} className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -202,7 +215,7 @@ export default function SopsPage() {
                     <span className="text-sm font-medium">{s.title}</span>
                     <span
                       className={cn(
-                        "rounded-full px-2 py-0.5 text-[10px] font-medium",
+                        "rounded-full px-2 py-0.5 text-meta font-medium",
                         s.alignment === "conflict" &&
                           "bg-flagged-soft text-flagged",
                         s.alignment === "stricter" &&
@@ -215,14 +228,14 @@ export default function SopsPage() {
                     >
                       {s.alignment}
                     </span>
-                    <span className="text-[10px] text-slate">
+                    <span className="text-meta text-slate">
                       v{s.version} · {s.status} · {s.ownerFunction}
                     </span>
                     {s.status !== "superseded" && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        disabled={busy}
+                        disabled={busy || !canManageSops}
                         onClick={() => {
                           setRevisingId(s.id);
                           setReviseBody(s.body);
@@ -236,8 +249,8 @@ export default function SopsPage() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        disabled={busy}
-                        onClick={() => void markEffective(s.id)}
+                        disabled={busy || !canManageSops}
+                        onClick={() => setEffectiveId(s.id)}
                       >
                         Mark effective
                       </Button>
@@ -246,7 +259,7 @@ export default function SopsPage() {
                   <p className="mt-1 text-xs leading-relaxed text-slate">
                     {s.body}
                   </p>
-                  <div className="mt-1 font-mono text-[10px] text-slate">
+                  <div className="mt-1 font-mono text-meta text-slate">
                     CTD {s.ctdSections.join(", ")}
                     {s.fileName ? ` · file ${s.fileName}` : ""}
                     {s.linkedGuidelines.length
@@ -319,32 +332,35 @@ export default function SopsPage() {
                 />
                 {(
                   [
-                    ["code", "SOP-REG-099"],
-                    ["title", "Title"],
-                    ["version", "1.0"],
-                    ["ownerFunction", "Regulatory CMC"],
-                    ["ctdSections", "3.2.P.8, 2.3"],
+                    ["code", "Code", "SOP-REG-099"],
+                    ["title", "Title", "Title"],
+                    ["version", "Version", "1.0"],
+                    ["ownerFunction", "Owner function", "Regulatory CMC"],
+                    ["ctdSections", "CTD sections", "3.2.P.8, 2.3"],
                   ] as const
-                ).map(([k, ph]) => (
-                  <input
-                    key={k}
-                    value={form[k]}
-                    placeholder={ph}
-                    onChange={(e) => setForm({ ...form, [k]: e.target.value })}
-                    className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs outline-none focus:border-accent"
-                  />
+                ).map(([k, label, ph]) => (
+                  <Field key={k} label={label}>
+                    <input
+                      value={form[k]}
+                      placeholder={ph}
+                      onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                      className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs outline-none focus:border-accent"
+                    />
+                  </Field>
                 ))}
-                <textarea
-                  value={form.body}
-                  placeholder="SOP body text (grounding excerpt)"
-                  rows={5}
-                  onChange={(e) => setForm({ ...form, body: e.target.value })}
-                  className="w-full rounded-lg border border-line bg-surface-2 p-2 text-xs outline-none focus:border-accent"
-                />
+                <Field label="SOP body">
+                  <textarea
+                    value={form.body}
+                    placeholder="SOP body text (grounding excerpt)"
+                    rows={5}
+                    onChange={(e) => setForm({ ...form, body: e.target.value })}
+                    className="w-full rounded-lg border border-line bg-surface-2 p-2 text-xs outline-none focus:border-accent"
+                  />
+                </Field>
                 <Button
                   variant="primary"
                   className="w-full"
-                  disabled={busy || !form.title || !form.body}
+                  disabled={busy || !form.title || !form.body || !canManageSops}
                   onClick={() => void upload()}
                 >
                   <FileUp className="h-3.5 w-3.5" />
@@ -368,7 +384,7 @@ export default function SopsPage() {
                 {findings.map((f) => (
                   <li
                     key={f.id}
-                    className="rounded-lg border border-line px-2 py-1.5 text-[11px]"
+                    className="rounded-lg border border-line px-2 py-1.5 text-meta"
                   >
                     <span className="font-medium">{f.status}</span>
                     {f.resolvedAt ? " · resolved" : " · open"} ·{" "}
@@ -404,6 +420,20 @@ export default function SopsPage() {
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={!!effectiveId}
+        title="Mark SOP effective?"
+        confirmLabel="Mark effective"
+        busy={busy}
+        onCancel={() => setEffectiveId(null)}
+        onConfirm={() => {
+          if (effectiveId) void markEffective(effectiveId);
+        }}
+      >
+        Effective SOPs are retrieved during drafting and pinned on generate
+        (M1-17). This applies to every dossier in the demo store — confirm
+        the procedure is ready for authors and agents.
+      </ConfirmDialog>
     </AppShell>
   );
 }

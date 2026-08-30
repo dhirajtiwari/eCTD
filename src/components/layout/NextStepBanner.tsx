@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { useCurrentUser } from "@/lib/user-context";
+import { pathAllowed } from "@/lib/rbac";
 
 function Banner({
   kicker,
@@ -18,11 +20,11 @@ function Banner({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent-soft/50 px-4 py-3">
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-accent">
+        <p className="text-meta font-semibold uppercase tracking-wider text-accent">
           {kicker}
         </p>
-        <p className="text-sm font-medium text-ink">{title}</p>
-        <p className="mt-0.5 text-xs text-slate">{children}</p>
+        <p className="text-body font-medium text-ink">{title}</p>
+        <p className="mt-0.5 text-meta text-slate">{children}</p>
       </div>
       <Link href={href}>
         <Button size="sm" variant="primary">
@@ -47,8 +49,10 @@ export function NextStepBanner({
   href: string;
   cta: string;
 }) {
+  const { user } = useCurrentUser();
+  if (!pathAllowed(user.roleId, href)) return null;
   return (
-    <Banner kicker={`Step ${step} of 6`} title={title} href={href} cta={cta}>
+    <Banner kicker={`Workspace step ${step}`} title={title} href={href} cta={cta}>
       {children}
     </Banner>
   );
@@ -66,6 +70,8 @@ export function ReferenceGuide({
   href: string;
   cta: string;
 }) {
+  const { user } = useCurrentUser();
+  if (!pathAllowed(user.roleId, href)) return null;
   return (
     <Banner kicker="Reference screen" title={title} href={href} cta={cta}>
       {children}

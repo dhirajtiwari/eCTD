@@ -24,6 +24,9 @@ import { useCurrentUser } from "@/lib/user-context";
 import { useActiveProgram } from "@/lib/program-context";
 import { NextStepBanner } from "@/components/layout/NextStepBanner";
 import { MissingDossier } from "@/components/layout/MissingDossier";
+import { ToastBar } from "@/components/ui/Toast";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { SpecNote } from "@/components/ui/SpecNote";
 import type { HyperlinkEdge } from "@/lib/types";
 
 type ValidationResponse = {
@@ -46,20 +49,28 @@ export default function ValidationPage({
   params: Promise<{ programId: string }>;
 }) {
   const { programId } = use(params);
-  const { user } = useCurrentUser();
+  const { user, can } = useCurrentUser();
+  const canPublish = can("publish.act");
   const { setProgramId } = useActiveProgram();
   const [data, setData] = useState<ValidationResponse | null>(null);
   const [pkg, setPkg] = useState<EctdPackage | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [showXml, setShowXml] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [confirmZip, setConfirmZip] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await apiGet<ValidationResponse>(
-      `/api/validation/${programId}`
-    );
-    setData(res);
-    if (res.lastPackage) setPkg(res.lastPackage as EctdPackage);
+    setLoading(true);
+    try {
+      const res = await apiGet<ValidationResponse>(
+        `/api/validation/${programId}`
+      );
+      setData(res);
+      if (res.lastPackage) setPkg(res.lastPackage as EctdPackage);
+    } finally {
+      setLoading(false);
+    }
   }, [programId]);
 
   useEffect(() => {
@@ -247,9 +258,11 @@ export default function ValidationPage({
       }
     >
       {toast && (
-        <div className="border-b border-pending/20 bg-pending-soft/40 px-4 py-2 text-center text-xs text-pending">
-          {toast}
-        </div>
+        <ToastBar
+          message={toast}
+          tone="warning"
+          onDismiss={() => setToast(null)}
+        />
       )}
       {data && !program ? (
         <MissingDossier requestedId={programId} />
@@ -266,7 +279,7 @@ export default function ValidationPage({
         </NextStepBanner>
         <div className="grid gap-3 md:grid-cols-4">
           <Card padding="sm">
-            <p className="text-[11px] uppercase tracking-wider text-slate">
+            <p className="text-meta uppercase tracking-wider text-slate">
               Validation
             </p>
             <p
@@ -277,77 +290,98 @@ export default function ValidationPage({
             >
               {data?.blocked ? "Blocked" : "Clear"}
             </p>
-            <p className="text-[11px] text-slate">
+            <p className="text-meta text-slate">
               {errors} errors · {warnings} warnings
             </p>
           </Card>
           <Card padding="sm">
-            <p className="text-[11px] uppercase tracking-wider text-slate">
+            <p className="text-meta uppercase tracking-wider text-slate">
               Backbone
             </p>
             <p className="mt-1 font-display text-xl font-semibold">
               eCTD {program?.ectdVersion ?? "—"}
             </p>
-            <p className="text-[11px] text-slate">Publishing agent (ARC-05)</p>
+            <p className="text-meta text-slate">Publishing rules engine</p>
           </Card>
           <Card padding="sm">
-            <p className="text-[11px] uppercase tracking-wider text-slate">
+            <p className="text-meta uppercase tracking-wider text-slate">
               Lifecycle
             </p>
             <p className="mt-1 font-display text-xl font-semibold font-mono">
               {program?.sequence ?? "—"}
             </p>
-            <p className="text-[11px] text-slate">ops assigned per leaf</p>
+            <p className="text-meta text-slate">ops assigned per leaf</p>
           </Card>
           <Card padding="sm">
-            <p className="text-[11px] uppercase tracking-wider text-slate">
+            <p className="text-meta uppercase tracking-wider text-slate">
               Gateway
             </p>
             <p className="mt-1 font-display text-xl font-semibold">
               {pkg && !pkg.validationBlocked ? "Exportable" : "Not sent"}
             </p>
-            <p className="text-[11px] text-slate">FDA ESG · receipt N/A</p>
+            <p className="text-meta text-slate">FDA ESG · receipt N/A</p>
           </Card>
         </div>
 
+        {loading && !data && (
+          <div className="flex items-center gap-2 text-sm text-slate">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading validation…
+          </div>
+        )}
+        <p className="text-xs text-slate">
+          Publishing sequence: <strong>1 Validate</strong> →{" "}
+          <strong>2 Assemble</strong> → <strong>3 Download ZIP</strong>.
+          Hyperlink wiring and gateway export are optional extras.
+        </p>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="primary"
-            disabled={busy}
+            disabled={busy || !canPublish}
             onClick={() => void runValidate()}
+            aria-label="1. Run validation suite"
           >
             {busy ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Play className="h-3.5 w-3.5" />
             )}
-            Run validation suite
+            1. Validate
           </Button>
           <Button
             variant="secondary"
-            disabled={busy}
+            disabled={busy || !canPublish}
+            onClick={() => void assemble()}
+            aria-label="2. Assemble package"
+          >
+            <Package className="h-3.5 w-3.5" />
+            2. Assemble
+          </Button>
+          <Button
+            variant="primary"
+            disabled={busy || !canPublish}
+            onClick={() => setConfirmZip(true)}
+            aria-label="3. Download eCTD ZIP"
+          >
+            <Download className="h-3.5 w-3.5" />
+            3. Download eCTD ZIP
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={busy || !canPublish}
             onClick={() => void assignAllKeywords()}
           >
             Assign CV keywords
           </Button>
           <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => void assemble()}
-          >
-            <Package className="h-3.5 w-3.5" />
-            Assemble package
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={busy}
+            variant="ghost"
+            disabled={busy || !canPublish}
             onClick={() => void wireLinks()}
           >
             Wire hyperlinks
           </Button>
           <Button
-            variant="secondary"
-            disabled={busy}
+            variant="ghost"
+            disabled={busy || !canPublish}
             onClick={() => downloadToc()}
           >
             Dossier TOC PDF
@@ -356,44 +390,45 @@ export default function ValidationPage({
             <Button variant="ghost">Lifecycle preview</Button>
           </Link>
           <Button
-            variant="secondary"
-            disabled={busy || !pkg}
+            variant="ghost"
+            disabled={busy || !pkg || !canPublish}
             onClick={() => setShowXml((v) => !v)}
+            aria-label={showXml ? "Hide backbone XML" : "Show gateway preview"}
           >
             <Eye className="h-3.5 w-3.5" />
             {showXml ? "Hide backbone" : "Gateway preview"}
           </Button>
           <Button
-            variant="primary"
-            disabled={busy}
-            onClick={() => void downloadPackage()}
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download eCTD ZIP
-          </Button>
-          <Button
             variant="ghost"
-            disabled={busy || !pkg || pkg.validationBlocked}
+            disabled={busy || !pkg || pkg.validationBlocked || !canPublish}
+            title="Demo only — does not transmit to FDA ESG"
+            aria-label="Prepare ESG export (demo, disabled when blocked)"
             onClick={() => void gatewayExport()}
           >
             <Send className="h-3.5 w-3.5" />
             Prepare ESG export
           </Button>
         </div>
+        <p className="text-xs text-slate">
+          ESG export stays disabled while validation is blocked or no package
+          is assembled. It does not transmit to FDA ESG in this demo.
+        </p>
 
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <Card padding="none">
             <div className="border-b border-line px-4 py-3">
               <CardHeader
                 title="Agency validation results"
-                subtitle="POST /api/validation/:id · CV, STF, hyperlinks (M2-29)"
+                subtitle="Controlled vocabulary, study tagging, and hyperlinks"
                 className="mb-0"
+                action={<SpecNote>M2-29</SpecNote>}
               />
             </div>
             <ul className="divide-y divide-line">
               {issues.map((issue) => (
                 <li
                   key={issue.id}
+                  role={issue.severity === "error" ? "alert" : undefined}
                   className="flex items-start gap-3 px-4 py-3 hover:bg-surface-2/50"
                 >
                   {issue.severity === "error" ? (
@@ -406,10 +441,10 @@ export default function ValidationPage({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <SeverityBadge severity={issue.severity} />
-                      <span className="font-mono text-[11px] text-slate">
+                      <span className="font-mono text-meta text-slate">
                         {issue.code}
                       </span>
-                      <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-slate">
+                      <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-meta text-slate">
                         {issue.category}
                       </span>
                     </div>
@@ -428,7 +463,7 @@ export default function ValidationPage({
                         <Button
                           size="sm"
                           variant="secondary"
-                          disabled={busy}
+                          disabled={busy || !canPublish}
                           onClick={() => void remediate(issue.id)}
                         >
                           Remediate
@@ -448,7 +483,7 @@ export default function ValidationPage({
 
           <div className="space-y-3">
             <Card>
-              <CardHeader title="PDF technical checks" subtitle="M2-28" />
+              <CardHeader title="PDF technical checks" subtitle="Fonts, page size, searchable text" />
               <ul className="space-y-2 text-xs">
                 {(data?.pdfChecks ?? []).map((c) => (
                   <li
@@ -458,7 +493,7 @@ export default function ValidationPage({
                     <span>{c.name}</span>
                     <span
                       className={cn(
-                        "font-mono text-[11px] font-medium uppercase",
+                        "font-mono text-meta font-medium uppercase",
                         c.status === "pass" && "text-verified",
                         c.status === "warn" && "text-pending",
                         c.status === "fail" && "text-flagged"
@@ -474,7 +509,7 @@ export default function ValidationPage({
             <Card>
               <CardHeader
                 title="Hyperlink graph"
-                subtitle={`GAP-02 · ${data?.hyperlinks?.broken ?? 0} broken · ${data?.hyperlinks?.ok ?? 0} ok`}
+                subtitle={`${data?.hyperlinks?.broken ?? 0} broken · ${data?.hyperlinks?.ok ?? 0} ok`}
               />
               <ul className="space-y-2 text-xs">
                 {(data?.hyperlinks?.edges ?? []).map((e) => (
@@ -483,12 +518,12 @@ export default function ValidationPage({
                     className="rounded-lg border border-line px-2.5 py-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px]">
+                      <span className="font-mono text-meta">
                         {e.fromSection} → {e.toSection}
                       </span>
                       <span
                         className={cn(
-                          "font-mono text-[10px] uppercase",
+                          "font-mono text-meta uppercase",
                           e.status === "ok" && "text-verified",
                           e.status === "broken" && "text-flagged",
                           e.status === "unverified" && "text-pending"
@@ -503,7 +538,7 @@ export default function ValidationPage({
                         size="sm"
                         className="mt-1"
                         variant="secondary"
-                        disabled={busy}
+                        disabled={busy || !canPublish}
                         onClick={() => void repairLink(e.id)}
                       >
                         Repair
@@ -517,16 +552,16 @@ export default function ValidationPage({
             <Card>
               <CardHeader
                 title="Package preview"
-                subtitle="As agency reviewer will see (M2-30)"
+                subtitle="As an agency reviewer will see this sequence"
               />
               <div className="rounded-lg border border-dashed border-line-strong bg-surface-2 p-4">
                 <Package className="mx-auto h-8 w-8 text-slate-soft" />
-                <pre className="mt-2 max-h-48 overflow-auto text-left font-mono text-[10px] text-slate">
+                <pre className="mt-2 max-h-48 overflow-auto text-left font-mono text-meta text-slate">
                   {pkg?.treePreview ??
                     `m1/\nm2/\nm3/32p8-stability.pdf\nm5/…\nindex.xml`}
                 </pre>
                 {pkg && (
-                  <p className="mt-2 text-center text-[10px] text-slate">
+                  <p className="mt-2 text-center text-meta text-slate">
                     {pkg.manifest.fileCount} files ·{" "}
                     {pkg.manifest.readyForGateway
                       ? "ready for gateway"
@@ -538,7 +573,7 @@ export default function ValidationPage({
                   size="sm"
                   className="mt-3 w-full"
                   variant="secondary"
-                  disabled={busy}
+                  disabled={busy || !canPublish}
                   onClick={() => void downloadPackage()}
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -548,7 +583,7 @@ export default function ValidationPage({
                   size="sm"
                   className="mt-2 w-full"
                   variant="secondary"
-                  disabled={busy}
+                  disabled={busy || !canPublish}
                   onClick={() => downloadToc()}
                 >
                   Comprehensive TOC PDF only
@@ -557,7 +592,7 @@ export default function ValidationPage({
                   size="sm"
                   className="mt-2 w-full"
                   variant="secondary"
-                  disabled={busy}
+                  disabled={busy || !canPublish}
                   onClick={() => void wireLinks()}
                 >
                   Wire inter-leaf hyperlinks
@@ -568,9 +603,9 @@ export default function ValidationPage({
             <Card>
               <CardHeader
                 title="CTD leaf export"
-                subtitle="PDF = eCTD leaf candidate (US Letter) · DOCX = authoring intermediate"
+                subtitle="PDF = eCTD leaf candidate (lead-region page size) · DOCX = authoring intermediate"
               />
-              <p className="mb-2 text-[11px] text-slate">
+              <p className="mb-2 text-meta text-slate">
                 Agencies receive a sequence package (index.xml + PDF leaves), not
                 a single Word file. Export each drafted leaf, then assemble.
               </p>
@@ -580,18 +615,18 @@ export default function ValidationPage({
                     key={leaf.section}
                     className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-line px-2 py-1.5"
                   >
-                    <span className="font-mono text-[11px] text-accent">
+                    <span className="font-mono text-meta text-accent">
                       {leaf.section}
                     </span>
                     <span className="flex gap-1">
                       <a
-                        className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-surface-2"
+                        className="rounded border border-line px-1.5 py-0.5 text-meta hover:bg-surface-2"
                         href={`/api/export/section/${encodeURIComponent(leaf.section)}?format=docx&programId=${programId}`}
                       >
                         DOCX
                       </a>
                       <a
-                        className="rounded bg-ink px-1.5 py-0.5 text-[10px] text-white hover:bg-ink-elevated"
+                        className="rounded bg-chrome px-1.5 py-0.5 text-meta text-white hover:bg-chrome-elevated"
                         href={`/api/export/section/${encodeURIComponent(leaf.section)}?format=pdf&programId=${programId}`}
                       >
                         PDF
@@ -600,7 +635,7 @@ export default function ValidationPage({
                   </li>
                 ))}
                 {!pkg?.leaves?.length && (
-                  <li className="text-[11px] text-slate">
+                  <li className="text-meta text-slate">
                     Assemble a package first, or open a section in Drafting and
                     use DOCX / PDF leaf buttons. Example:{" "}
                     <a
@@ -622,13 +657,28 @@ export default function ValidationPage({
               title={pkg.backbone}
               subtitle="Structural demo backbone — not agency-certified"
             />
-            <pre className="max-h-80 overflow-auto rounded-lg border border-line bg-ink p-3 font-mono text-[10px] text-white/90">
+            <pre className="max-h-80 overflow-auto rounded-lg border border-line bg-chrome p-3 font-mono text-meta text-white/90">
               {pkg.backboneXml}
             </pre>
           </Card>
         )}
       </div>
       )}
+      <ConfirmDialog
+        open={confirmZip}
+        title="Download eCTD ZIP?"
+        confirmLabel="Download ZIP"
+        busy={busy}
+        onCancel={() => setConfirmZip(false)}
+        onConfirm={() => {
+          setConfirmZip(false);
+          void downloadPackage();
+        }}
+      >
+        This builds a structural demo package (backbone + leaves +{" "}
+        <span className="font-mono">util/</span>). It is not an
+        agency-certified submission. Confirm you want to download it now.
+      </ConfirmDialog>
     </AppShell>
   );
 }

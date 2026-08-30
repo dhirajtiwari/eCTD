@@ -9,7 +9,8 @@ import {
   useState,
 } from "react";
 import { DEFAULT_PROGRAM_ID } from "./workflow";
-import type { Program } from "./types";
+import type { Program, TocLeaf } from "./types";
+import { draftHref, pickDraftSection } from "./draft-nav";
 
 const STORAGE_KEY = "aether-ectd-program-id";
 
@@ -18,6 +19,8 @@ type Ctx = {
   programs: Program[];
   setProgramId: (id: string) => void;
   known: (id: string) => boolean;
+  draftSection: string;
+  draftHref: string;
 };
 
 const ProgramContext = createContext<Ctx | null>(null);
@@ -34,6 +37,7 @@ function pickKnown(list: Program[], candidate?: string | null): Program | undefi
 export function ProgramProvider({ children }: { children: React.ReactNode }) {
   const [programId, setProgramIdState] = useState(DEFAULT_PROGRAM_ID);
   const [programs, setPrograms] = useState<Program[]>([]);
+  const [draftSection, setDraftSection] = useState("3.2.P.8");
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +83,26 @@ export function ProgramProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const loadLeaves = async () => {
+      try {
+        const res = await fetch(`/api/programs/${encodeURIComponent(programId)}`, {
+          cache: "no-store",
+        });
+        const data = (await res.json()) as { leaves?: TocLeaf[] };
+        if (cancelled) return;
+        setDraftSection(pickDraftSection(data.leaves ?? []));
+      } catch {
+        /* keep last */
+      }
+    };
+    void loadLeaves();
+    return () => {
+      cancelled = true;
+    };
+  }, [programId]);
+
   const setProgramId = useCallback((id: string) => {
     if (!id) return;
     setProgramIdState(id);
@@ -95,9 +119,17 @@ export function ProgramProvider({ children }: { children: React.ReactNode }) {
     [programs]
   );
 
+  const href = draftHref(programId, draftSection);
   const value = useMemo(
-    () => ({ programId, programs, setProgramId, known }),
-    [programId, programs, setProgramId, known]
+    () => ({
+      programId,
+      programs,
+      setProgramId,
+      known,
+      draftSection,
+      draftHref: href,
+    }),
+    [programId, programs, setProgramId, known, draftSection, href]
   );
 
   return (
@@ -113,6 +145,8 @@ export function useActiveProgram() {
       programs: [] as Program[],
       setProgramId: (_id: string) => {},
       known: (_id: string) => true,
+      draftSection: "3.2.P.8",
+      draftHref: draftHref(DEFAULT_PROGRAM_ID, "3.2.P.8"),
     };
   }
   return ctx;

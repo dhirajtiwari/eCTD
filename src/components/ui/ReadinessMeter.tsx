@@ -18,12 +18,12 @@ export function ReadinessMeter({
     <div className="w-full">
       {(showLabel || label) && (
         <div className="mb-1.5 flex items-baseline justify-between gap-2">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-slate">
+          <span className="text-meta font-medium uppercase tracking-wider text-slate">
             {label ?? "Checklist readiness"}
           </span>
           <span
             className={cn(
-              "font-mono text-xs font-semibold tabular-nums",
+              "font-mono text-meta font-semibold tabular-nums",
               tone === "good" && "text-verified",
               tone === "warn" && "text-pending",
               tone === "bad" && "text-flagged"
@@ -77,7 +77,7 @@ export function ModuleBars({
                 style={{ height: `${m.v}%` }}
               />
             </div>
-            <span className="font-mono text-[10px] text-slate">{m.k}</span>
+            <span className="font-mono text-meta text-slate">{m.k}</span>
           </div>
         );
       })}

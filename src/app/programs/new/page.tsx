@@ -10,6 +10,7 @@ import { useCurrentUser } from "@/lib/user-context";
 import { useActiveProgram } from "@/lib/program-context";
 import type { Program, Region } from "@/lib/types";
 import { NextStepBanner } from "@/components/layout/NextStepBanner";
+import { Field, Fieldset } from "@/components/ui/Field";
 
 const TYPES = [
   "Original NDA",
@@ -127,7 +128,10 @@ export default function NewDossierPage() {
                 />
               </Field>
             </div>
-            <Field label="Submission type">
+            <Field
+              label="Submission type"
+              hint="Original NDA/BLA/MAA for a first sequence. Supplement / Variation / Amendment for lifecycle. Annual Report is a distinct sequence type."
+            >
               <select
                 className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-[13px] outline-none focus:border-accent"
                 value={form.submissionType}
@@ -149,7 +153,10 @@ export default function NewDossierPage() {
               />
             </Field>
             <div className="grid grid-cols-2 gap-2">
-              <Field label="Internal due date">
+              <Field
+                label="Internal due date"
+                hint="Team clock — not a PDUFA date"
+              >
                 <input
                   type="date"
                   className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-[13px] outline-none focus:border-accent"
@@ -157,7 +164,10 @@ export default function NewDossierPage() {
                   onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
                 />
               </Field>
-              <Field label="Planned submit date">
+              <Field
+                label="Planned submit date"
+                hint="Used on the portfolio clocks rail"
+              >
                 <input
                   type="date"
                   className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-[13px] outline-none focus:border-accent"
@@ -183,7 +193,10 @@ export default function NewDossierPage() {
                 <option value="3.2.2">3.2.2 (existing lifecycle)</option>
               </select>
             </Field>
-            <Field label="Focus module">
+            <Field
+              label="Focus module"
+              hint="Which CTD module you will draft first. The full skeleton is still created."
+            >
               <select
                 className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-[13px] outline-none focus:border-accent"
                 value={form.focusModule}
@@ -198,14 +211,18 @@ export default function NewDossierPage() {
                 ))}
               </select>
             </Field>
-            <Field label="Target regions">
+            <Fieldset
+              legend="Target regions"
+              hint="At least one health authority. Drives Module 1 regional rules."
+            >
               <div className="flex flex-wrap gap-1.5">
                 {REGIONS.map((r) => (
                   <button
                     key={r}
                     type="button"
                     onClick={() => toggleRegion(r)}
-                    className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                    aria-pressed={form.regions.includes(r)}
+                    className={`rounded-full border px-2 py-0.5 text-xs ${
                       form.regions.includes(r)
                         ? "border-accent bg-accent-soft text-accent"
                         : "border-line text-slate"
@@ -215,7 +232,7 @@ export default function NewDossierPage() {
                   </button>
                 ))}
               </div>
-            </Field>
+            </Fieldset>
             <Button
               variant="primary"
               className="w-full"
@@ -231,19 +248,4 @@ export default function NewDossierPage() {
   );
 }
 
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate">
-        {label}
-      </span>
-      {children}
-    </label>
-  );
-}
+

@@ -5,7 +5,7 @@
 import type { Confidence, DraftBlock, ProvenanceRef } from "@/lib/types";
 import type { DraftDomain } from "@/lib/section-meta";
 import { sectionTitle } from "@/lib/section-meta";
-import type { RetrievalHit } from "./retrieval";
+import { hitText, type RetrievalHit } from "./retrieval";
 import { draftCmcSection, type CmcDraftResult } from "./cmc-agent";
 import { stabilityTable } from "@/lib/data/mock";
 
@@ -76,23 +76,27 @@ function draftAdmin(
       isAi: true,
       confidence: "high",
       content: focusLabel
-        ? "Draft labeling content is aligned to the proposed USPI structure. Proprietary name and established name are pending final proprietary-name review; dosage form and strength match the Module 3 drug product description."
-        : sectionId.startsWith("1.2")
-          ? "Please find enclosed the original New Drug Application for nexoratinib 50 mg film-coated tablets (sequence 0001). This sequence contains Modules 1–5 in eCTD format as specified for the FDA electronic submissions gateway."
-          : "Administrative forms and application identifiers are populated from the RIM system of record for application NX-401, sequence 0001, original NDA under 505(b)(1).",
+        ? `Draft labeling is aligned to the product identification in ${retrieval[0]?.source.title ?? "the data room"}. ${hitText(retrieval[0]).slice(0, 500)}`
+        : `Administrative content for this sequence is grounded in ${rim?.source.title ?? retrieval[0]?.source.title ?? "the application record"}. ${hitText(rim ?? cov ?? retrieval[0]).slice(0, 700)}`,
       provenance: [
         prov({
           ctdSection: sectionId,
-          sourceDoc: rim?.source.title ?? "RIM Application Record",
-          sourceId: rim?.source.id ?? "RIM-APP-NX",
-          page: 1,
+          sourceDoc: rim?.source.title ?? retrieval[0]?.source.title ?? "Application record",
+          sourceId: rim?.source.id ?? retrieval[0]?.source.id ?? "UNKNOWN",
+          page: rim?.page ?? 1,
+          snippet: hitText(rim ?? retrieval[0]).slice(0, 240),
         }),
-        prov({
-          ctdSection: sectionId,
-          sourceDoc: cov?.source.title ?? "Cover Letter Template",
-          sourceId: cov?.source.id ?? "COV-TMP-01",
-          page: 1,
-        }),
+        ...(cov
+          ? [
+              prov({
+                ctdSection: sectionId,
+                sourceDoc: cov.source.title,
+                sourceId: cov.source.id,
+                page: cov.page ?? 1,
+                snippet: hitText(cov).slice(0, 240),
+              }),
+            ]
+          : []),
       ],
     },
   ];
@@ -136,22 +140,19 @@ function draftSummaries(
       isAi: true,
       confidence: isClinical ? "medium" : "high",
       content: isClinical
-        ? retrieval.find((r) => r.source.id.startsWith("ddoc"))
-          ? `Clinical overview grounded in ${retrieval[0].source.title}: ${retrieval[0].snippet.slice(0, 400)}`
-          : "The clinical development program for nexoratinib in relapsed/refractory NSCLC is anchored by pivotal study NX-401-301. The primary endpoint of progression-free survival was met (HR 0.72; 95% CI 0.58–0.89). The recommended dose regimen supported by the CSR is 150 mg twice daily with food."
-        : retrieval.find((r) => r.source.id.startsWith("ddoc"))
-          ? `Quality summary grounded in ${retrieval[0].source.title}: ${retrieval[0].snippet.slice(0, 400)}`
-          : "The Quality Overall Summary consolidates Module 3 findings for nexoratinib drug substance and drug product. Manufacturing, control strategy, and stability conclusions are limited to claims present in the detailed quality documentation; no new numeric claims are introduced here.",
+        ? `Clinical overview grounded in ${csr?.source.title ?? retrieval[0]?.source.title ?? "CSR sources"}: ${hitText(csr ?? retrieval[0]).slice(0, 900)}`
+        : `Quality summary grounded in ${qos?.source.title ?? retrieval[0]?.source.title ?? "Module 3 sources"}: ${hitText(qos ?? retrieval[0]).slice(0, 900)}`,
       provenance: [
         prov({
           ctdSection: sectionId,
           sourceDoc: isClinical
-            ? csr?.source.title ?? "CSR NX-401-301"
-            : qos?.source.title ?? "Module 3 index",
+            ? csr?.source.title ?? retrieval[0]?.source.title ?? "CSR"
+            : qos?.source.title ?? retrieval[0]?.source.title ?? "Module 3 index",
           sourceId: isClinical
-            ? csr?.source.id ?? "CSR-301"
-            : qos?.source.id ?? "M3-QOS-SRC",
-          page: isClinical ? 2 : 1,
+            ? csr?.source.id ?? retrieval[0]?.source.id ?? "UNKNOWN"
+            : qos?.source.id ?? retrieval[0]?.source.id ?? "UNKNOWN",
+          page: (isClinical ? csr?.page : qos?.page) ?? 1,
+          snippet: hitText((isClinical ? csr : qos) ?? retrieval[0]).slice(0, 240),
           paragraph: isClinical ? "Synopsis" : "§1",
         }),
       ],
@@ -180,9 +181,10 @@ function draftSummaries(
       provenance: [
         prov({
           ctdSection: sectionId,
-          sourceDoc: "Stability Report R-2291",
-          sourceId: "R-2291",
-          page: 14,
+          sourceDoc: qos?.source.title ?? "Stability source",
+          sourceId: qos?.source.id ?? retrieval[0]?.source.id ?? "UNKNOWN",
+          page: qos?.page ?? 14,
+          snippet: hitText(qos ?? retrieval[0]).slice(0, 240),
           datasetId: "STAB_LT_18M",
         }),
       ],
@@ -221,15 +223,14 @@ function draftClinical(
       confidence: isIss ? "medium" : "high",
       content: isIss
         ? "Integrated analyses of efficacy (ISE) and safety (ISS) pool controlled studies supporting the indication. Individual study-level results in 5.3.5.1 remain the source of truth for study-specific claims."
-        : retrieval.find((r) => r.source.id.startsWith("ddoc"))
-          ? `Study narrative grounded in ${retrieval[0].source.title}: ${retrieval[0].snippet.slice(0, 400)}`
-          : "Study NX-401-301 is a Phase 3 randomized, double-blind, controlled trial. The primary endpoint of progression-free survival was statistically significant (HR 0.72). Safety findings were consistent with the known class profile; no new safety signals were identified in the CSR synopsis.",
+        : `Study narrative grounded in ${csr?.source.title ?? retrieval[0]?.source.title ?? "CSR"}: ${hitText(csr ?? retrieval[0]).slice(0, 900)}`,
       provenance: [
         prov({
           ctdSection: sectionId,
-          sourceDoc: csr?.source.title ?? "CSR NX-401-301",
-          sourceId: csr?.source.id ?? "CSR-301",
-          page: 1,
+          sourceDoc: csr?.source.title ?? retrieval[0]?.source.title ?? "CSR",
+          sourceId: csr?.source.id ?? retrieval[0]?.source.id ?? "UNKNOWN",
+          page: csr?.page ?? 1,
+          snippet: hitText(csr ?? retrieval[0]).slice(0, 240),
           paragraph: "Synopsis",
         }),
       ],
@@ -243,8 +244,8 @@ function draftClinical(
       provenance: [
         prov({
           ctdSection: sectionId,
-          sourceDoc: adam?.source.title ?? "ADaM ADTTE",
-          sourceId: adam?.source.id ?? "ADaM-PFS",
+          sourceDoc: adam?.source.title ?? csr?.source.title ?? "ADaM / CSR",
+          sourceId: adam?.source.id ?? csr?.source.id ?? retrieval[0]?.source.id ?? "UNKNOWN",
           datasetId: "ADTTE_PFS",
         }),
       ],
@@ -295,15 +296,14 @@ function draftNonclinical(
         type: "narrative",
         isAi: true,
         confidence: "high",
-        content: retrieval.find((r) => r.source.id.startsWith("ddoc"))
-          ? `Nonclinical narrative grounded in ${retrieval[0].source.title}: ${retrieval[0].snippet.slice(0, 400)}`
-          : "Repeat-dose toxicology studies in rat and dog (26-week) support the proposed clinical exposure. The NOAEL provides adequate safety margins relative to the recommended human dose. No unexpected target organs of toxicity were identified.",
+        content: `Nonclinical narrative grounded in ${tox?.source.title ?? retrieval[0]?.source.title ?? "toxicology reports"}: ${hitText(tox ?? retrieval[0]).slice(0, 900)}`,
         provenance: [
           prov({
             ctdSection: sectionId,
-            sourceDoc: tox?.source.title ?? "26-Week Toxicology Report",
-            sourceId: tox?.source.id ?? "TOX-RPT-12",
-            page: 12,
+            sourceDoc: tox?.source.title ?? retrieval[0]?.source.title ?? "Toxicology report",
+            sourceId: tox?.source.id ?? retrieval[0]?.source.id ?? "UNKNOWN",
+            page: tox?.page ?? 1,
+            snippet: hitText(tox ?? retrieval[0]).slice(0, 240),
             paragraph: "§9 Conclusions",
           }),
         ],

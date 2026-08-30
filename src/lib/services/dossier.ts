@@ -137,6 +137,7 @@ export function uploadDossierDocument(input: {
     excerpt: paged.excerpt,
     fullText: paged.fullText,
     pagesContent: paged.pagesContent,
+    programId: input.programId,
   };
   store.sources = [asSource, ...store.sources.filter((s) => s.id !== doc.id)];
 

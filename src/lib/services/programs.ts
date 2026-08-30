@@ -1,5 +1,6 @@
 import { store } from "@/lib/store/memory-store";
-import type { Program, TocLeaf, Commitment } from "@/lib/types";
+import type { Program, TocLeaf, Commitment, Correspondence } from "@/lib/types";
+import { buildRegulatoryClocks } from "@/lib/clocks";
 
 export function listPrograms(): Program[] {
   // Recompute light readiness from leaf statuses for live feel
@@ -52,6 +53,12 @@ export function listCommitments(programId?: string): Commitment[] {
   return store.commitments.filter((c) => c.programId === programId);
 }
 
+/** GAP-10 — HA correspondence for a program (or all). */
+export function listCorrespondence(programId?: string): Correspondence[] {
+  if (!programId) return store.correspondence;
+  return store.correspondence.filter((c) => c.programId === programId);
+}
+
 export function portfolioSummary() {
   const programs = listPrograms();
   return {
@@ -64,5 +71,10 @@ export function portfolioSummary() {
     programs,
     commitments: store.commitments,
     guidelineChanges: store.guidelineChanges,
+    clocks: buildRegulatoryClocks({
+      programs,
+      commitments: store.commitments,
+      correspondence: store.correspondence,
+    }),
   };
 }

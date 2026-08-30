@@ -4,6 +4,7 @@ import {
   uploadDossierDocument,
 } from "@/lib/services/dossier";
 import { getProgram } from "@/lib/services/programs";
+import { gateApi } from "@/lib/rbac-api";
 
 export async function GET(
   _request: Request,
@@ -29,6 +30,13 @@ export async function POST(
     return NextResponse.json({ error: "Program not found" }, { status: 404 });
   }
   const body = await request.json().catch(() => ({}));
+  const denied = gateApi(
+    request,
+    new URL(request.url).pathname,
+    "POST",
+    body
+  );
+  if (denied) return denied;
   if (!body.title || !body.excerpt) {
     return NextResponse.json(
       { error: "title and excerpt (or pasted source text) required" },

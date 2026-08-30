@@ -4,6 +4,13 @@
 import { store } from "@/lib/store/memory-store";
 import type { CouRegistryEntry, GenerationEvent } from "@/lib/types";
 import { recordAudit } from "./audit";
+import {
+  EMA_AI_PRINCIPLES,
+  adequacyDetermined,
+  deriveModelRisk,
+  stepsComplete,
+} from "@/lib/ai/credibility";
+import { getRetrievalPolicy } from "@/lib/services/agents/retrieval";
 export { COU_SEED } from "@/lib/data/cou-registry";
 
 export function listCouRegistry(): CouRegistryEntry[] {
@@ -72,14 +79,91 @@ export function governanceSummary() {
         "Any transition to final without MFA e-signature with meaning",
     },
     roles: [
-      "Author — draft, submit for review",
-      "QC / Scientific — redline, approve tier",
-      "Regulatory lead — pathway decisions",
-      "QA — e-sign gate, audit export",
-      "Publisher — assemble, validate, gateway",
-      "Admin — model pin, connector config",
+      "Medical writer — draft M2/M5, author/QC review",
+      "CMC author — draft M3, scientific review",
+      "Publisher — validate, assemble, ZIP",
+      "Regulatory lead — new dossiers, lead review",
+      "QA — e-sign, audit, AI controls",
+      "Regulatory intelligence — SOPs, guidance, requirements",
     ],
+    credibility: credibilityMetrics(),
+    retrievalAllowlist: getRetrievalPolicy(),
     models,
+  };
+}
+
+/** FDA-AI-1 — aggregate credibility posture across the CoU registry. */
+export function credibilityMetrics() {
+  const models = store.couRegistry;
+  const totalSteps = models.length * 7;
+  const completed = models.reduce(
+    (sum, m) => sum + stepsComplete(m.credibilityPlan),
+    0
+  );
+  return {
+    framework: "FDA draft guidance FDA-2024-D-4689 (7-step credibility assessment)",
+    couCount: models.length,
+    highRisk: models.filter((m) => m.riskClass === "High").length,
+    adequacyDetermined: models.filter((m) => adequacyDetermined(m.credibilityPlan))
+      .length,
+    revalidationDue: models.filter((m) => m.status === "Revalidation due").length,
+    stepsComplete: completed,
+    stepsTotal: totalSteps,
+    completionPct: totalSteps ? Math.round((completed / totalSteps) * 100) : 0,
+    emaPrinciples: EMA_AI_PRINCIPLES,
+  };
+}
+
+/**
+ * FDA-AI-1 / Annex 11 — machine-readable credibility inspection dossier.
+ * Per-CoU 7-step record plus the generation events produced under it.
+ */
+export function credibilityDossier(opts?: {
+  couId?: string;
+  programId?: string;
+}) {
+  const models = opts?.couId
+    ? store.couRegistry.filter((m) => m.id === opts.couId)
+    : store.couRegistry;
+  return {
+    generatedAt: new Date().toISOString(),
+    framework: "FDA-2024-D-4689 (Jan 2025 draft) + EMA/CHMP/CVMP/83833/2023",
+    scope: opts?.programId ? { programId: opts.programId } : { programId: "all" },
+    contextsOfUse: models.map((m) => ({
+      id: m.id,
+      displayName: m.displayName,
+      modelId: m.modelId,
+      modelVersion: m.modelVersion,
+      questionOfInterest: m.questionOfInterest,
+      modelInfluence: m.modelInfluence,
+      decisionConsequence: m.decisionConsequence,
+      derivedRisk:
+        m.modelInfluence && m.decisionConsequence
+          ? deriveModelRisk(m.modelInfluence, m.decisionConsequence)
+          : m.riskClass,
+      status: m.status,
+      lastValidated: m.lastValidated,
+      humanOversight: m.humanOversight,
+      lifecycleMonitoring: m.lifecycleMonitoring,
+      credibilityPlan: m.credibilityPlan ?? [],
+      stepsComplete: stepsComplete(m.credibilityPlan),
+      adequacyDetermined: adequacyDetermined(m.credibilityPlan),
+      generationEvents: store.generationEvents
+        .filter(
+          (e) =>
+            e.couId === m.id &&
+            (!opts?.programId || e.programId === opts.programId)
+        )
+        .map((e) => ({
+          id: e.id,
+          timestamp: e.timestamp,
+          sectionId: e.sectionId,
+          programId: e.programId,
+          criticPassed: e.criticPassed,
+          abstentions: e.abstentions.length,
+          credibilitySnapshot: e.credibilitySnapshot,
+        })),
+    })),
   };
 }
 

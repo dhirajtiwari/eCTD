@@ -5,7 +5,7 @@ type Size = "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-ink text-white hover:bg-ink-elevated border border-transparent shadow-sm",
+    "bg-chrome text-white hover:bg-chrome-elevated border border-transparent shadow-sm",
   secondary:
     "bg-surface text-ink border border-line hover:bg-surface-2 hover:border-line-strong",
   ghost: "bg-transparent text-slate hover:bg-surface-2 hover:text-ink border border-transparent",
@@ -14,9 +14,9 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-7 px-2.5 text-xs gap-1.5 rounded-[var(--radius-xs)]",
-  md: "h-8.5 px-3 text-[13px] gap-1.5 rounded-[var(--radius-sm)]",
-  lg: "h-10 px-4 text-sm gap-2 rounded-[var(--radius)]",
+  sm: "h-8 px-2.5 text-meta gap-1.5 rounded-[var(--radius-xs)]",
+  md: "h-9 px-3 text-body gap-1.5 rounded-[var(--radius-sm)]",
+  lg: "h-10 px-4 text-body gap-2 rounded-[var(--radius)]",
 };
 
 export function Button({
@@ -28,6 +28,8 @@ export function Button({
   type = "button",
   onClick,
   title,
+  "aria-label": ariaLabel,
+  "aria-expanded": ariaExpanded,
 }: {
   children: React.ReactNode;
   className?: string;
@@ -37,11 +39,15 @@ export function Button({
   type?: "button" | "submit";
   onClick?: () => void;
   title?: string;
+  "aria-label"?: string;
+  "aria-expanded"?: boolean;
 }) {
   return (
     <button
       type={type}
-      title={title}
+      title={title ?? ariaLabel}
+      aria-label={ariaLabel}
+      aria-expanded={ariaExpanded}
       disabled={disabled}
       onClick={onClick}
       className={cn(

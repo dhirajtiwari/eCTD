@@ -105,18 +105,27 @@ GET /api/export/dossier-toc/{programId}
 ```
 {APPLICATION}/
   seq{NNNN}/
-    index.xml | submission.xml     backbone
+    index.xml | submission.xml     backbone (v3.2.2 ectd:ectd | v4.0 RPS submissionUnit)
+    index-md5.txt                  MD5 of index.xml (v3.2.2 only)
     us/us-regional.xml             regional M1 stub
     util/
+      dtd/ich-ectd-3-2.dtd         backbone DTD referenced by index.xml (v3.2.2)
+      style/ectd-2-0.xsl           stylesheet referenced by index.xml PI (v3.2.2)
       dossier-toc.pdf              multi-leaf comprehensive TOC + hyperlink matrix
       hyperlinks.json              machine-readable inter-leaf edges + relativeHref
-      manifest.json                checksums & readiness
-      readme.txt
+      manifest.json                checksums, readiness, reference-resolution status
+      readme.txt / readme-util.txt
     m1/… m5/                       leaf PDFs (content or stub)
     m5/stf-….xml                   study tagging file (demo)
 ```
 
 Each content PDF gets a final **Cross-references** page listing outgoing/incoming package-relative paths (`../m3/32p8-stability.pdf#anchor`).
+
+**Checksums:** eCTD **v3.2.2** leaf/backbone checksums use **MD5** (with `index-md5.txt`); **v4.0** uses **SHA-256**. Each `checksum` attribute equals the hash of the actual packaged leaf file.
+
+**Backbone by version:** v3.2.2 emits `ectd:ectd` with leaves nested under real ICH module elements (`m1-administrative-information-and-prescribing-information` … `m5-clinical-study-reports`), a resolvable DOCTYPE, and an `xml-stylesheet` PI. v4.0 emits an HL7 **RPS**-style `submissionUnit` (id/code/statusCode, `componentOf/submission/sequenceNumber`, per-leaf `contextOfUse` + `document` with SHA-256 `integrityCheck`).
+
+**Validation:** the suite parses the backbone (`fast-xml-parser`) for real well-formedness and structural checks — root/namespace, module containers, per-leaf required attributes and md5 checksum-type (v3.2.2), and RPS document/integrity structure (v4.0). Findings surface as `XML-WF-*`, `XML-ST-*`, `XML-LEAF-*`, `XML-RPS-*` codes. This is structural validation, **not** an agency-certified validator.
 
 ## 8. References (tracked inputs)
 

@@ -14,6 +14,9 @@ import { useCurrentUser } from "@/lib/user-context";
 import { useActiveProgram } from "@/lib/program-context";
 import { NextStepBanner } from "@/components/layout/NextStepBanner";
 import { MissingDossier } from "@/components/layout/MissingDossier";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ToastBar } from "@/components/ui/Toast";
+import { Th } from "@/components/ui/DataTable";
 
 type LifecycleResponse = {
   sequences: SequenceRecord[];
@@ -44,6 +47,7 @@ export default function LifecyclePage({
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -98,6 +102,7 @@ export default function LifecyclePage({
         { action: "archive", actor: user.name }
       );
       setToast(`Archived sequence ${res.sequence.sequence}`);
+      setConfirmArchive(false);
       await load();
     } catch (e) {
       setToast(e instanceof Error ? e.message : "Archive failed");
@@ -114,9 +119,7 @@ export default function LifecyclePage({
       subtitle="How this sequence looks to the agency after new / replace / append / delete"
     >
       {toast && (
-        <div className="border-b border-accent/20 bg-accent-soft/40 px-4 py-2 text-center text-xs text-accent">
-          {toast}
-        </div>
+        <ToastBar message={toast} tone="info" onDismiss={() => setToast(null)} />
       )}
       {missing ? (
         <MissingDossier requestedId={programId} />
@@ -140,7 +143,7 @@ export default function LifecyclePage({
             size="sm"
             variant="primary"
             disabled={busy}
-            onClick={() => void archive()}
+            onClick={() => setConfirmArchive(true)}
           >
             <Archive className="h-3.5 w-3.5" />
             Archive as-submitted
@@ -166,7 +169,7 @@ export default function LifecyclePage({
                 { l: "Final", v: String(cum?.summary.final ?? 0) },
               ].map((k) => (
                 <Card key={k.l} padding="sm">
-                  <p className="text-[11px] uppercase tracking-wider text-slate">
+                  <p className="text-meta uppercase tracking-wider text-slate">
                     {k.l}
                   </p>
                   <p className="mt-1 font-display text-xl font-semibold font-mono">
@@ -188,12 +191,12 @@ export default function LifecyclePage({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-line bg-surface-2 text-[11px] uppercase tracking-wider text-slate">
-                        <th className="px-4 py-2.5">Section</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5">Lifecycle</th>
-                        <th className="px-4 py-2.5">As agency sees</th>
-                        <th className="px-4 py-2.5">Set op</th>
+                      <tr className="border-b border-line bg-surface-2">
+                        <Th>Section</Th>
+                        <Th>Status</Th>
+                        <Th>Lifecycle</Th>
+                        <Th>As agency sees</Th>
+                        <Th>Set op</Th>
                       </tr>
                     </thead>
                     <tbody>
@@ -220,7 +223,7 @@ export default function LifecyclePage({
                           <td className="px-4 py-2.5">
                             <span
                               className={cn(
-                                "rounded px-1.5 py-0.5 text-[10px] font-medium uppercase",
+                                "rounded px-1.5 py-0.5 text-meta font-medium uppercase",
                                 l.asAgencySees === "present" &&
                                   "bg-verified-soft text-verified",
                                 l.asAgencySees === "replaced" &&
@@ -236,9 +239,10 @@ export default function LifecyclePage({
                           </td>
                           <td className="px-4 py-2.5">
                             <select
-                              className="rounded border border-line bg-surface px-1.5 py-1 text-[11px]"
+                              className="rounded border border-line bg-surface px-1.5 py-1 text-meta"
                               value={l.currentOp}
                               disabled={busy}
+                              aria-label={`Lifecycle operation for ${l.section}`}
                               onChange={(e) =>
                                 void setOp(
                                   l.section,
@@ -284,7 +288,7 @@ export default function LifecyclePage({
                         <span className="capitalize text-slate">{s.status}</span>
                       </div>
                       <p className="mt-1 text-slate">{s.note}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-slate-soft">
+                      <p className="mt-0.5 font-mono text-meta text-slate-soft">
                         eCTD {s.ectdVersion} · {s.leafCount} leaves
                         {s.submittedAt
                           ? ` · ${formatDateTime(s.submittedAt)}`
@@ -299,6 +303,19 @@ export default function LifecyclePage({
         )}
       </div>
       )}
+      <ConfirmDialog
+        open={confirmArchive}
+        title="Archive as-submitted?"
+        confirmLabel="Archive sequence"
+        danger
+        busy={busy}
+        onCancel={() => setConfirmArchive(false)}
+        onConfirm={() => void archive()}
+      >
+        This records the current sequence as an as-submitted snapshot in the
+        demo store. It does not transmit to an agency gateway. Confirm only if
+        you intend to freeze this sequence view.
+      </ConfirmDialog>
     </AppShell>
   );
 }

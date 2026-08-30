@@ -8,12 +8,13 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ReadinessMeter } from "@/components/ui/ReadinessMeter";
 import { Button } from "@/components/ui/Button";
 import { apiGet, apiPost } from "@/lib/api-client";
-import type { Commitment, DossierDocument, Program, TocLeaf } from "@/lib/types";
+import type { Commitment, Correspondence, DossierDocument, Program, TocLeaf } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
 import { AlertTriangle, FileText, ListChecks, Loader2, Package, Upload } from "lucide-react";
 import { useCurrentUser } from "@/lib/user-context";
 import { useActiveProgram } from "@/lib/program-context";
 import { FileTextInput } from "@/components/ui/FileTextInput";
+import { Field } from "@/components/ui/Field";
 import { NextStepBanner } from "@/components/layout/NextStepBanner";
 import { MissingDossier } from "@/components/layout/MissingDossier";
 
@@ -21,6 +22,7 @@ type PlanResponse = {
   program: Program;
   leaves: TocLeaf[];
   commitments: Commitment[];
+  correspondence?: Correspondence[];
 };
 
 export default function ContentPlanPage({
@@ -32,7 +34,8 @@ export default function ContentPlanPage({
   const [data, setData] = useState<PlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const { user } = useCurrentUser();
+  const { user, can } = useCurrentUser();
+  const canUpload = can("sources.upload");
   const { setProgramId } = useActiveProgram();
   const [docs, setDocs] = useState<DossierDocument[]>([]);
   const [upload, setUpload] = useState({
@@ -48,13 +51,13 @@ export default function ContentPlanPage({
     setLoading(true);
     setError(null);
     try {
-      const res = await apiGet<PlanResponse>(
-        `/api/programs/${encodeURIComponent(programId)}`
-      );
+      const [res, room] = await Promise.all([
+        apiGet<PlanResponse>(`/api/programs/${encodeURIComponent(programId)}`),
+        apiGet<{ documents: DossierDocument[] }>(
+          `/api/programs/${encodeURIComponent(programId)}/documents`
+        ).catch(() => ({ documents: [] as DossierDocument[] })),
+      ]);
       setData(res);
-      const room = await apiGet<{ documents: DossierDocument[] }>(
-        `/api/programs/${encodeURIComponent(res.program.id)}/documents`
-      );
       setDocs(room.documents);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Load failed");
@@ -128,10 +131,10 @@ export default function ContentPlanPage({
                       <span className="font-mono text-sm font-semibold text-accent">
                         {program.code}
                       </span>
-                      <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[11px]">
+                      <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 text-meta">
                         {program.submissionType}
                       </span>
-                      <span className="font-mono text-[11px] text-slate">
+                      <span className="font-mono text-meta text-slate">
                         eCTD {program.ectdVersion} · seq {program.sequence}
                       </span>
                     </div>
@@ -194,6 +197,61 @@ export default function ContentPlanPage({
               </Card>
             </div>
 
+            {(data.correspondence?.length ?? 0) > 0 && (
+              <Card>
+                <CardHeader
+                  title="Health-authority correspondence"
+                  subtitle="Information requests, complete-response letters, and advice linked to commitments"
+                />
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-line text-xs uppercase tracking-wider text-slate">
+                        <th scope="col" className="px-2 py-2 font-medium">Authority</th>
+                        <th scope="col" className="px-2 py-2 font-medium">Type</th>
+                        <th scope="col" className="px-2 py-2 font-medium">Reference</th>
+                        <th scope="col" className="px-2 py-2 font-medium">Subject</th>
+                        <th scope="col" className="px-2 py-2 font-medium">Response due</th>
+                        <th scope="col" className="px-2 py-2 font-medium">Status</th>
+                        <th scope="col" className="px-2 py-2 font-medium">Links</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(data.correspondence ?? []).map((c) => (
+                        <tr key={c.id} className="border-b border-line last:border-0 align-top">
+                          <td className="px-2 py-2 font-semibold">{c.authority}</td>
+                          <td className="px-2 py-2 text-slate">{c.type}</td>
+                          <td className="px-2 py-2 font-mono text-meta">{c.reference}</td>
+                          <td className="max-w-xs px-2 py-2 text-slate">{c.subject}</td>
+                          <td className="px-2 py-2 font-mono text-meta text-slate">
+                            {c.responseDueAt ? formatDate(c.responseDueAt) : "—"}
+                          </td>
+                          <td className="px-2 py-2">
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-meta font-medium",
+                                c.status === "responded" || c.status === "closed"
+                                  ? "bg-verified-soft text-verified"
+                                  : c.status === "in-progress"
+                                    ? "bg-pending-soft text-pending"
+                                    : "bg-surface-2 text-slate"
+                              )}
+                            >
+                              {c.status}
+                            </span>
+                          </td>
+                          <td className="px-2 py-2 font-mono text-meta text-slate">
+                            {c.linkedCommitmentId ? `${c.linkedCommitmentId} · ` : ""}
+                            {(c.linkedSections ?? []).join(", ") || "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+
             <Card>
               <CardHeader
                 title="This dossier’s source files"
@@ -211,43 +269,51 @@ export default function ContentPlanPage({
                       }))
                     }
                   />
-                  <input
-                    className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs"
-                    placeholder="Document title"
-                    value={upload.title}
-                    onChange={(e) =>
-                      setUpload({ ...upload, title: e.target.value })
-                    }
-                  />
-                  <input
-                    className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs"
-                    placeholder="Type (CSR, CoA, batch record…)"
-                    value={upload.type}
-                    onChange={(e) =>
-                      setUpload({ ...upload, type: e.target.value })
-                    }
-                  />
-                  <input
-                    className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs"
-                    placeholder="CTD sections (comma-separated)"
-                    value={upload.ctdSections}
-                    onChange={(e) =>
-                      setUpload({ ...upload, ctdSections: e.target.value })
-                    }
-                  />
-                  <textarea
-                    className="w-full rounded-lg border border-line bg-surface-2 p-2 text-xs"
-                    rows={4}
-                    placeholder="Paste source excerpt used for grounding"
-                    value={upload.excerpt}
-                    onChange={(e) =>
-                      setUpload({ ...upload, excerpt: e.target.value })
-                    }
-                  />
+                  <Field label="Document title">
+                    <input
+                      className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs"
+                      placeholder="Document title"
+                      value={upload.title}
+                      onChange={(e) =>
+                        setUpload({ ...upload, title: e.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="Type">
+                    <input
+                      className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs"
+                      placeholder="CSR, CoA, batch record…"
+                      value={upload.type}
+                      onChange={(e) =>
+                        setUpload({ ...upload, type: e.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="CTD sections">
+                    <input
+                      className="h-8 w-full rounded-lg border border-line bg-surface-2 px-2 text-xs"
+                      placeholder="Comma-separated, e.g. 3.2.P.8"
+                      value={upload.ctdSections}
+                      onChange={(e) =>
+                        setUpload({ ...upload, ctdSections: e.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="Source excerpt">
+                    <textarea
+                      className="w-full rounded-lg border border-line bg-surface-2 p-2 text-xs"
+                      rows={4}
+                      placeholder="Paste source excerpt used for grounding"
+                      value={upload.excerpt}
+                      onChange={(e) =>
+                        setUpload({ ...upload, excerpt: e.target.value })
+                      }
+                    />
+                  </Field>
                   <Button
                     size="sm"
                     variant="primary"
-                    disabled={upBusy || !upload.title || !upload.excerpt}
+                    disabled={upBusy || !upload.title || !upload.excerpt || !canUpload}
                     onClick={async () => {
                       setUpBusy(true);
                       try {
@@ -294,7 +360,7 @@ export default function ContentPlanPage({
                       className="rounded-lg border border-line px-2 py-1.5"
                     >
                       <div className="font-medium">{d.title}</div>
-                      <div className="font-mono text-[10px] text-slate">
+                      <div className="font-mono text-meta text-slate">
                         {d.type} · {d.ctdSections.join(", ") || "unmapped"} ·{" "}
                         {d.uploadedBy}
                         {d.fileName ? ` · ${d.fileName}` : ""}
@@ -317,7 +383,7 @@ export default function ContentPlanPage({
                 <div key={module} className="border-b border-line last:border-0">
                   <div
                     className={cn(
-                      "bg-surface-2/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate",
+                      "bg-surface-2/70 px-4 py-2 text-meta font-semibold uppercase tracking-wider text-slate",
                       program.focusModule === module &&
                         "bg-accent-soft/60 text-accent"
                     )}
@@ -346,7 +412,7 @@ export default function ContentPlanPage({
                         <StatusBadge status={leaf.status} />
                         <span
                           className={cn(
-                            "rounded px-1.5 py-0.5 text-[10px] font-medium uppercase",
+                            "rounded px-1.5 py-0.5 text-meta font-medium uppercase",
                             leaf.readiness === "complete" &&
                               "bg-verified-soft text-verified",
                             leaf.readiness === "partial" &&
@@ -361,14 +427,14 @@ export default function ContentPlanPage({
                         <span className="w-28 truncate text-xs text-slate">
                           {leaf.owner}
                         </span>
-                        <span className="font-mono text-[11px] text-slate">
+                        <span className="font-mono text-meta text-slate">
                           {leaf.lifecycle}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-soft">
+                        <span className="font-mono text-meta text-slate-soft">
                           {formatDate(leaf.dueDate)}
                         </span>
                         {leaf.flags > 0 && (
-                          <span className="text-[11px] text-flagged">
+                          <span className="text-meta text-flagged">
                             {leaf.flags} flags
                           </span>
                         )}

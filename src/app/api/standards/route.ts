@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { catalogSummary, haForRegion } from "@/lib/data/ha-standards-catalog";
+import { listRegulatoryPins } from "@/lib/services/regulatory-pins";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -11,5 +12,8 @@ export async function GET(request: Request) {
     }
     return NextResponse.json(entry);
   }
-  return NextResponse.json(catalogSummary());
+  return NextResponse.json({
+    ...catalogSummary(),
+    pins: listRegulatoryPins(),
+  });
 }

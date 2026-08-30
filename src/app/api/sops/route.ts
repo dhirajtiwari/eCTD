@@ -10,6 +10,7 @@ import {
   uploadSop,
 } from "@/lib/services/sops";
 import type { SopDocument } from "@/lib/types";
+import { gateApi } from "@/lib/rbac-api";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -29,6 +30,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
+  const denied = gateApi(request, "/api/sops", "POST", body);
+  if (denied) return denied;
   const actor = body.actor ?? "Elena Voss";
 
   if (body.action === "align") {

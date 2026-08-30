@@ -261,6 +261,15 @@ async function main() {
     ],
   });
   assert("human edit saved", edit.status === 200);
+  const afterEdit = await req(
+    "GET",
+    `/api/governance?events=1&sectionId=${encodeURIComponent("3.2.P.8")}`
+  );
+  assert(
+    "human edit delta recorded (GAP-28)",
+    afterEdit.status === 200 &&
+      afterEdit.json.events.some((e) => typeof e.humanEditDeltaPct === "number")
+  );
   const sub = await req("POST", `/api/drafts/${encodeURIComponent("3.2.P.8")}/submit-review`, {
     actor: "Priya Shah",
     programId: pid,
@@ -328,7 +337,7 @@ async function main() {
     "assemble backbone",
     assembled.status === 200 &&
       typeof assembled.json.backboneXml === "string" &&
-      assembled.json.backboneXml.includes("controlledVocabulary")
+      /<submissionUnit|<ectd:ectd/.test(assembled.json.backboneXml)
   );
 
   const toc = await fetch(`${BASE}/api/export/dossier-toc/${pid}`);
@@ -361,6 +370,59 @@ async function main() {
   console.log("8. Audit + persistence snapshot");
   const pack = await req("GET", `/api/audit?pack=1&entityId=3.2.P.8`);
   assert("inspection pack", pack.status === 200 && pack.json.eventCount >= 1);
+
+  const gov = await req("GET", `/api/governance`);
+  assert(
+    "governance credibility block",
+    gov.status === 200 &&
+      gov.json.credibility?.stepsTotal === gov.json.models.length * 7 &&
+      gov.json.credibility.emaPrinciples.length >= 5
+  );
+  assert(
+    "retrieval allow-list (GAP-29)",
+    Array.isArray(gov.json.retrievalAllowlist?.allowlist) &&
+      gov.json.retrievalAllowlist.allowlist.includes("SOP") &&
+      gov.json.retrievalAllowlist.blocked.includes("open-web")
+  );
+  const credPack = await req("GET", `/api/governance?credibilityPack=1`);
+  assert(
+    "credibility pack (FDA 7-step)",
+    credPack.status === 200 &&
+      Array.isArray(credPack.json.contextsOfUse) &&
+      credPack.json.contextsOfUse.every(
+        (c) => Array.isArray(c.credibilityPlan) && c.credibilityPlan.length === 7
+      )
+  );
+  const govEvents = await req(
+    "GET",
+    `/api/governance?events=1&sectionId=3.2.P.8`
+  );
+  assert(
+    "generation event carries credibility snapshot",
+    govEvents.status === 200 &&
+      govEvents.json.events.some(
+        (e) => e.credibilitySnapshot?.derivedRisk
+      )
+  );
+
+  const summary = await req("GET", "/api/programs?summary=1");
+  assert(
+    "regulatory clocks in portfolio (GAP-09)",
+    summary.status === 200 &&
+      Array.isArray(summary.json.clocks) &&
+      summary.json.clocks.length > 0 &&
+      summary.json.clocks.every(
+        (c) => typeof c.daysRemaining === "number" && c.heat
+      )
+  );
+
+  const corr = await req("GET", `/api/programs/prg-nx-401`);
+  assert(
+    "HA correspondence linked to commitment (GAP-10)",
+    corr.status === 200 &&
+      Array.isArray(corr.json.correspondence) &&
+      corr.json.correspondence.some((c) => c.linkedCommitmentId)
+  );
 
   const storeFile = path.join(ROOT, ".data", "store.json");
   if (fs.existsSync(storeFile)) {

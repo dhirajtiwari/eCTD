@@ -52,3 +52,7 @@ export function readinessTone(value: number): "good" | "warn" | "bad" {
   if (value >= 55) return "warn";
   return "bad";
 }
+
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}

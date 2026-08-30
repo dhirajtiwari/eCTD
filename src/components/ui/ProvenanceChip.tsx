@@ -53,7 +53,7 @@ export function ProvenanceChip({
       ) : (
         <FileText className="h-3 w-3 shrink-0 opacity-60" />
       )}
-      <span className="font-mono text-[10.5px] leading-tight tracking-tight truncate">
+      <span className="truncate font-mono text-meta leading-tight tracking-tight">
         {compact ? (
           <>
             {provenance.sourceId}

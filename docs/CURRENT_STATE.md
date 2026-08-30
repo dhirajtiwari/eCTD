@@ -1,6 +1,6 @@
 # Current Application State — Aether eCTD Platform
 
-**As of:** 2026-08-16 (SOP library + dossier wizard + NX-402 fixture e2e)  
+**As of:** 2026-08-30 (WS5 theming + design-system pass + clocks / edit-delta / allow-list)  
 **Repo:** https://github.com/dhirajtiwari/eCTD  
 **Runtime:** Next.js 16 App Router · React 19 · TypeScript · Tailwind 4  
 
@@ -24,24 +24,24 @@ Two product modules + cross-cutting controls, as specified in the handoff:
 
 | Route | Screen | Key capabilities live today |
 |---|---|---|
-| `/` | Home | Guided 6-step start + programs, readiness, intel, commitments |
+| `/` | Home | Guided 6-step start + programs, readiness, intel, **regulatory clocks** (planned submit / due / IR / commitments) |
 | `/programs/[programId]` | Dossier plan & sources | ICH-style leaves, **per-dossier data room**, focus module, links to draft/validate |
-| `/drafting/[sectionId]` | Draft (step 4) | 3-pane: sources (highlight) · editor · citation map/agents; Generate; Edit/Save; Submit review; **DOCX/PDF leaf download** |
-| `/review` | Review & sign | Approve / reject / escalate; multi-tier advance; signatory e-sign |
+| `/drafting/[sectionId]` | Draft (step 4) | 3-pane: sources (highlight) · editor · citation map/agents; Generate; Edit/Save; Submit review; **back to data room**; **DOCX/PDF leaf download** |
+| `/review` | Review & sign | Approve / reject / escalate; multi-tier advance; **e-sign dialog** (meaning + demo MFA) |
 | `/validation/[programId]` | Validate & package | Validate, CV keywords, remediate, assemble, **wire hyperlinks**, **dossier TOC PDF**, **eCTD ZIP** |
 | `/lifecycle/[programId]` | Lifecycle preview | Cumulative / sequence archive style views |
 | `/requirements` | Requirements Q&A | Requirement units + **NL knowledge query** (LLM if key set) |
 | `/guidelines` | Guidance changes | Change cards, connector toggles, crawl/notify demo |
 | `/audit` | Audit trail | Event stream, inspection pack export |
-| `/governance` | AI model controls | CoU registry, generation events, policy copy |
-| `/standards` | HA standards | Pinned FDA/EMA/ICH/PMDA/HC/MHRA/TGA/Swissmedic eCTD 3.2.2 vs 4.0 status |
+| `/governance` | AI model controls | CoU registry, generation events, policy copy; **FDA 7-step credibility framework**; **retrieval allow-list**; human-edit Δ% on events; credibility inspection pack export |
+| `/standards` | HA standards | Pinned FDA/EMA/ICH/PMDA/HC/MHRA/TGA/Swissmedic eCTD 3.2.2 vs 4.0 status; **AI-directive column** (FDA/EMA/MHRA) |
 | `/sops` | Company SOPs | Upload company SOPs (file or paste), fetch official pubs, alignment vs guidance, human revise / mark effective |
 | `/programs/new` | Start a dossier | Responsible user: type, regions, eCTD version, study ID, due date, planned submit, focus module |
-| ⌘K | Command palette | Jump to screens / actions |
+| ⌘K | Command palette | Jump to screens / actions · **Appearance: Light / Dark / System** |
 
 **Wayfinding (16 Aug):** Persistent **1–6 step strip** under the title bar; sidebar grouped as Start here / This dossier / Rules & evidence. Same routes and APIs — labels and next-step banners only.
 
-**Design system:** Ink/Paper/Verified/Pending/Flagged palette · Space Grotesk + Inter + IBM Plex Mono · Provenance chips · density-first instrument layout (see UX spec + screenshots under `docs/ui-reference-screenshots/`).
+**Design system:** Ink/Paper/Verified/Pending/Flagged palette · **chrome** token (always-dark sidebar/primary) · Space Grotesk + Inter + IBM Plex Mono · Provenance chips · density-first instrument layout · **Light / Dark / System appearance** (`data-theme`, localStorage `aether-appearance`) · breadcrumbs in the top bar (see UX spec + screenshots under `docs/ui-reference-screenshots/`).
 
 ---
 
@@ -106,7 +106,7 @@ ZIP shape:
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/programs` | Portfolio (`?summary=1`); `?wizard=1` for submission-type options |
+| GET | `/api/programs` | Portfolio (`?summary=1` includes **clocks**); `?wizard=1` for submission-type options |
 | POST | `/api/programs` | Create dossier (M2-01) — own CTD skeleton + empty data room |
 | GET | `/api/programs/:id` | Content plan + commitments |
 | GET/POST | `/api/programs/:id/documents` | Dossier-specific data room (M2-14) |
@@ -189,7 +189,10 @@ npm run dev                  # http://localhost:3000
 | `SOP_AND_DOSSIER_WORKFLOW.md` | SOP + data-room flow vs GxP and market tools |
 | `TEST_RUN_2026-08-16.md` | Last e2e results + where audits live |
 | `REGULATION_REVIEW_2026-08.md` | HA catalog review log (15 Aug) |
-
+| `REVIEW_AND_ENHANCEMENT_PLAN_2026-08-30.md` | Dated plan: AI credibility + UI/UX + standards + gaps (WS0–4) |
+| `REGULATORY_CONFORMANCE_REVIEW_2026-08-30.md` | Full rule-set conformance matrix + code/security pass |
+| `REGULATION_REVIEW_2026-08-30.md` | HA catalog re-review + AI-directive tracking (30 Aug) |
+| `UI_UX_REVIEW_2026-08-30.md` | Screen-by-screen + end-to-end workflow review + fix backlog |
 Original feature/UX specs describe **target product scope** and are kept **as-is**. This file describes **implemented demo scope**. Use both: specs for roadmap, CURRENT_STATE for the running app.
 
 ---
@@ -198,7 +201,7 @@ Original feature/UX specs describe **target product scope** and are kept **as-is
 
 | Kind | Location |
 |---|---|
-| Last recorded run | [`TEST_RUN_2026-08-16.md`](TEST_RUN_2026-08-16.md) — 55/55 realistic, 67/67 platform |
+| Last recorded run | [`TEST_RUN_2026-08-16.md`](TEST_RUN_2026-08-16.md) — 55/55 realistic, 67/67 platform. **30 Aug follow-on:** realistic **62/62** (credibility + correspondence + clocks + allow-list + edit-delta). |
 | How to re-run | `npm run test:e2e:realistic` then `npm run test:e2e` (dev server up) |
 | Fixture documents | `fixtures/e2e/` |
 | Live audit UI | `/audit` · inspection pack `GET /api/audit?pack=1&entityId=3.2.P.8` |

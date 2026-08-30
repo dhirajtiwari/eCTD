@@ -17,10 +17,18 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { SIGNATURE_MEANINGS } from "@/lib/users";
+import { SIGNATURE_MEANING_HELP, TIER_HELP } from "@/lib/draft-nav";
 import { useCurrentUser } from "@/lib/user-context";
+import { canActOnReviewTier, ROLES } from "@/lib/rbac";
 import { useActiveProgram } from "@/lib/program-context";
 import { NextStepBanner } from "@/components/layout/NextStepBanner";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ToastBar } from "@/components/ui/Toast";
+import { DataTable, THead, Th, Tr, Td } from "@/components/ui/DataTable";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
 
 const tierLabel: Record<string, string> = {
   author: "Author",
@@ -40,8 +48,9 @@ const reviewStatusStyle: Record<string, string> = {
 };
 
 export default function ReviewQueuePage() {
-  const { user } = useCurrentUser();
+  const { user, can } = useCurrentUser();
   const { programId } = useActiveProgram();
+  const router = useRouter();
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [comments, setComments] = useState<ReviewComment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,6 +60,7 @@ export default function ReviewQueuePage() {
   const [esignFor, setEsignFor] = useState<string | null>(null);
   const [meaning, setMeaning] = useState<string>(SIGNATURE_MEANINGS[1]);
   const [mfaConfirmed, setMfaConfirmed] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,7 +98,7 @@ export default function ReviewQueuePage() {
         signatureMeaning: extra?.signatureMeaning,
       });
       if (action === "esign") {
-        setToast(`E-signed by ${user.name} · MFA verified · section final (M2-25)`);
+        setToast(`E-signed by ${user.name}. This leaf is now final.`);
       } else if (res.nextReview) {
         setToast(
           `${action} recorded · advanced to ${tierLabel[res.nextReview.tier]}`
@@ -123,23 +133,33 @@ export default function ReviewQueuePage() {
   };
 
   const escalated = reviews.filter((r) => r.status === "escalated");
+  const myTiers = ROLES[user.roleId].reviewTiers;
+  const roleFiltered =
+    user.roleId === "lead" || user.roleId === "qa"
+      ? reviews
+      : reviews.filter((r) => canActOnReviewTier(user.roleId, r.tier));
+  const visibleReviews = statusFilter
+    ? roleFiltered.filter((r) => r.status === statusFilter)
+    : roleFiltered;
 
   return (
     <AppShell
       title="Review & sign"
-      subtitle="Step 5 — approve each tier. Only the signatory e-sign can mark a section final."
+      subtitle={`${ROLES[user.roleId].label} — you act on ${myTiers.length ? myTiers.map((t) => tierLabel[t]).join(", ") : "no"} tier(s).`}
     >
       {toast && (
-        <div className="border-b border-accent/20 bg-accent-soft/50 px-4 py-2 text-center text-xs text-accent">
-          {toast}
-        </div>
+        <ToastBar message={toast} tone="info" onDismiss={() => setToast(null)} />
       )}
       <div className="mx-auto max-w-[1200px] space-y-4 p-5">
         <NextStepBanner
-          step={5}
-          title="After sign-off, package the sequence"
-          href={`/validation/${programId}`}
-          cta="Next: validate & ZIP"
+          step={user.roleId === "qa" ? 1 : 5}
+          title={
+            user.roleId === "qa"
+              ? "After e-sign, reconstruct the evidence"
+              : "After sign-off, package the sequence"
+          }
+          href={user.roleId === "qa" ? "/audit" : `/validation/${programId}`}
+          cta={user.roleId === "qa" ? "Next: audit trail" : "Next: validate & ZIP"}
         >
           Approve through the tiers. The last step is a signatory e-sign with
           meaning — that is what makes a section final.
@@ -148,35 +168,50 @@ export default function ReviewQueuePage() {
           {[
             {
               l: "Pending",
-              n: reviews.filter((r) => r.status === "pending").length,
+              n: visibleReviews.filter((r) => r.status === "pending").length,
             },
             {
               l: "In progress",
-              n: reviews.filter((r) => r.status === "in_progress").length,
+              n: visibleReviews.filter((r) => r.status === "in_progress").length,
             },
             {
               l: "Escalated",
               n: escalated.length,
+              filter: "escalated",
             },
             {
               l: "AI-origin",
               n: reviews.filter((r) => r.aiGenerated).length,
             },
           ].map((x) => (
-            <Card key={x.l} padding="sm">
-              <p className="text-[11px] uppercase tracking-wider text-slate">
-                {x.l}
-              </p>
-              <p className="mt-1 font-display text-2xl font-semibold">{x.n}</p>
-            </Card>
+            <button
+              key={x.l}
+              type="button"
+              onClick={() =>
+                "filter" in x && x.filter
+                  ? setStatusFilter((cur) =>
+                      cur === x.filter ? null : x.filter
+                    )
+                  : undefined
+              }
+              className="text-left"
+            >
+              <Card padding="sm">
+                <p className="text-xs uppercase tracking-wider text-slate">
+                  {x.l}
+                  {"filter" in x && statusFilter === x.filter ? " · filtered" : ""}
+                </p>
+                <p className="mt-1 font-display text-2xl font-semibold">{x.n}</p>
+              </Card>
+            </button>
           ))}
         </div>
 
         <Card padding="none">
           <div className="border-b border-line px-4 py-3">
             <CardHeader
-              title="Assigned reviews"
-              subtitle="Approve moves to the next person. Only e-sign at signatory makes it final."
+              title="Your review queue"
+              subtitle="Approve only at your tier. Signatory e-sign is QA-only and is what makes a section final."
               className="mb-0"
             />
           </div>
@@ -185,44 +220,60 @@ export default function ReviewQueuePage() {
               <Loader2 className="h-4 w-4 animate-spin" /> Loading…
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-line bg-surface-2/80 text-[11px] uppercase tracking-wider text-slate">
-                    <th className="px-4 py-2.5 font-medium">Section</th>
-                    <th className="px-4 py-2.5 font-medium">Tier</th>
-                    <th className="px-4 py-2.5 font-medium">Assignee</th>
-                    <th className="px-4 py-2.5 font-medium">Status</th>
-                    <th className="px-4 py-2.5 font-medium">Confidence</th>
-                    <th className="px-4 py-2.5 font-medium">Due</th>
-                    <th className="px-4 py-2.5 font-medium">Actions</th>
+            <DataTable>
+                <THead>
+                  <tr>
+                    <Th>Section</Th>
+                    <Th>Tier</Th>
+                    <Th>Assignee</Th>
+                    <Th>Status</Th>
+                    <Th>Confidence</Th>
+                    <Th>Due</Th>
+                    <Th>Actions</Th>
                   </tr>
-                </thead>
+                </THead>
                 <tbody>
-                  {reviews.map((r) => {
+                  {visibleReviews.length === 0 && (
+                    <tr>
+                      <Td colSpan={7} className="py-8">
+                        <EmptyState title="Queue empty">
+                          {statusFilter
+                            ? "No reviews match this filter."
+                            : "Nothing at your tier. Generate a draft and submit it for review."}
+                        </EmptyState>
+                      </Td>
+                    </tr>
+                  )}
+                  {visibleReviews.map((r) => {
                     const open =
                       r.status === "pending" || r.status === "in_progress";
+                    const mine = canActOnReviewTier(user.roleId, r.tier);
                     return (
-                      <tr
+                      <Tr
                         key={r.id}
-                        className="border-b border-line/80 last:border-0 hover:bg-surface-2/50"
+                        onClick={() =>
+                          router.push(
+                            `/drafting/${encodeURIComponent(r.section)}?programId=${r.programId}`
+                          )
+                        }
                       >
-                        <td className="px-4 py-3">
+                        <Td>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-semibold text-accent">
+                            <span className="font-mono text-meta font-semibold text-ink">
                               {r.programCode}
                             </span>
                             <Link
                               href={`/drafting/${encodeURIComponent(r.section)}?programId=${r.programId}`}
-                              className="font-medium hover:text-accent"
+                              className="font-medium hover:text-ink"
+                              onClick={(e) => e.stopPropagation()}
                             >
-                              <span className="font-mono text-xs">
+                              <span className="font-mono text-meta">
                                 {r.section}
                               </span>{" "}
                               {r.title}
                             </Link>
                           </div>
-                          <div className="mt-0.5 text-[11px] text-slate">
+                          <div className="mt-0.5 text-meta text-slate">
                             From {r.submittedBy} ·{" "}
                             {formatDateTime(r.submittedAt)}
                             {r.flags > 0 && (
@@ -236,68 +287,20 @@ export default function ReviewQueuePage() {
                               </span>
                             )}
                           </div>
-                          {esignFor === r.id && (
-                            <div className="mt-2 max-w-md space-y-2 rounded-lg border border-verified/30 bg-verified-soft/40 p-2">
-                              <p className="text-[11px] font-semibold text-verified">
-                                Signatory e-signature (meaning required)
-                              </p>
-                              <select
-                                value={meaning}
-                                onChange={(e) => setMeaning(e.target.value)}
-                                className="w-full rounded border border-line bg-surface px-2 py-1 text-xs"
-                              >
-                                {SIGNATURE_MEANINGS.map((m) => (
-                                  <option key={m} value={m}>
-                                    {m}
-                                  </option>
-                                ))}
-                              </select>
-                              <label className="flex items-center gap-2 text-[11px] text-ink">
-                                <input
-                                  type="checkbox"
-                                  checked={mfaConfirmed}
-                                  onChange={(e) =>
-                                    setMfaConfirmed(e.target.checked)
-                                  }
-                                />
-                                MFA challenge completed (demo gate · GAP-06)
-                              </label>
-                              <div className="flex gap-1">
-                                <Button
-                                  size="sm"
-                                  variant="verified"
-                                  disabled={!mfaConfirmed}
-                                  onClick={() =>
-                                    void act(r.id, "esign", {
-                                      signatureMeaning: meaning,
-                                    })
-                                  }
-                                >
-                                  <PenLine className="h-3.5 w-3.5" />
-                                  Apply e-sign
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => {
-                                    setEsignFor(null);
-                                    setMfaConfirmed(false);
-                                  }}
-                                >
-                                  Cancel
-                                </Button>
-                              </div>
-                            </div>
-                          )}
                           {commentFor === r.id && (
-                            <div className="mt-2 max-w-md space-y-2">
-                              <textarea
-                                value={commentText}
-                                onChange={(e) => setCommentText(e.target.value)}
-                                rows={2}
-                                className="w-full rounded border border-line bg-surface px-2 py-1 text-xs"
-                                placeholder="Reviewer comment…"
-                              />
+                            <div
+                              className="mt-2 max-w-md space-y-2"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Field label="Reviewer comment">
+                                <textarea
+                                  value={commentText}
+                                  onChange={(e) => setCommentText(e.target.value)}
+                                  rows={2}
+                                  className="w-full rounded border border-line bg-surface px-2 py-1 text-body"
+                                  placeholder="Reviewer comment…"
+                                />
+                              </Field>
                               <div className="flex gap-1">
                                 <Button
                                   size="sm"
@@ -316,45 +319,54 @@ export default function ReviewQueuePage() {
                               </div>
                             </div>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-xs">
-                          {tierLabel[r.tier]}
-                        </td>
-                        <td className="px-4 py-3 text-xs">{r.assignee}</td>
-                        <td className="px-4 py-3">
+                        </Td>
+                        <Td title={TIER_HELP[r.tier]}>{tierLabel[r.tier]}</Td>
+                        <Td>{r.assignee}</Td>
+                        <Td>
                           <span
                             className={cn(
-                              "rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize",
+                              "rounded-full border px-2 py-0.5 text-meta font-medium capitalize",
                               reviewStatusStyle[r.status]
                             )}
                           >
                             {r.status.replace("_", " ")}
                           </span>
-                        </td>
-                        <td className="px-4 py-3">
+                        </Td>
+                        <Td>
                           <ConfidenceBadge confidence={r.confidence} />
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs text-slate">
+                        </Td>
+                        <Td className="font-mono text-meta text-slate">
                           {formatDate(r.dueDate)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1">
-                            {open && r.tier !== "signatory" && (
+                        </Td>
+                        <Td>
+                          <div
+                            className="flex items-center gap-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {mine && open && r.tier !== "signatory" && (
                               <Button
                                 size="sm"
                                 variant="verified"
                                 title="Approve & advance tier"
+                                aria-label="Approve and advance tier"
                                 onClick={() => void act(r.id, "approve")}
                               >
                                 <Check className="h-3.5 w-3.5" />
                               </Button>
                             )}
-                            {open && r.tier === "signatory" && (
+                            {mine &&
+                              can("review.esign") &&
+                              open &&
+                              r.tier === "signatory" && (
                               <Button
                                 size="sm"
                                 variant="verified"
                                 title="E-sign final"
-                                onClick={() => setEsignFor(r.id)}
+                                aria-label="Open signatory e-sign prompt"
+                                onClick={() => {
+                                  setEsignFor(r.id);
+                                  setMfaConfirmed(false);
+                                }}
                               >
                                 <PenLine className="h-3.5 w-3.5" />
                               </Button>
@@ -363,6 +375,7 @@ export default function ReviewQueuePage() {
                               size="sm"
                               variant="ghost"
                               title="Comment"
+                              aria-label="Add reviewer comment"
                               onClick={() => {
                                 setCommentFor(r.id);
                                 setCommentText("");
@@ -370,34 +383,35 @@ export default function ReviewQueuePage() {
                             >
                               <MessageSquareText className="h-3.5 w-3.5" />
                             </Button>
-                            {open && (
+                            {mine && open && (
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 title="Reject"
+                                aria-label="Reject this review"
                                 onClick={() => void act(r.id, "reject")}
                               >
                                 <X className="h-3.5 w-3.5" />
                               </Button>
                             )}
-                            {open && (
+                            {mine && open && (
                               <Button
                                 size="sm"
                                 variant="danger"
                                 title="Escalate"
+                                aria-label="Escalate this review"
                                 onClick={() => void act(r.id, "escalate")}
                               >
                                 <ShieldAlert className="h-3.5 w-3.5" />
                               </Button>
                             )}
                           </div>
-                        </td>
-                      </tr>
+                        </Td>
+                      </Tr>
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+            </DataTable>
           )}
         </Card>
 
@@ -405,7 +419,7 @@ export default function ReviewQueuePage() {
           <Card>
             <CardHeader
               title="Redline / comments"
-              subtitle="Section-level comments with resolution (M2-24)"
+              subtitle="Comments stay on the section so the next tier can see them."
             />
             <div className="space-y-2">
               {comments.length === 0 && (
@@ -430,7 +444,7 @@ export default function ReviewQueuePage() {
           <Card className="border-flagged/20">
             <CardHeader
               title="Exception / escalation queue"
-              subtitle="Ambiguous content never auto-resolved (M2-26)"
+              subtitle="Ambiguous content is never auto-resolved."
             />
             <div className="space-y-2">
               {escalated.length === 0 && (
@@ -457,6 +471,53 @@ export default function ReviewQueuePage() {
           </Card>
         </div>
       </div>
+      <ConfirmDialog
+        open={!!esignFor}
+        title="Signatory e-signature"
+        confirmLabel="Apply e-sign"
+        confirmDisabled={!mfaConfirmed}
+        onCancel={() => {
+          setEsignFor(null);
+          setMfaConfirmed(false);
+        }}
+        onConfirm={() => {
+          if (!esignFor) return;
+          void act(esignFor, "esign", { signatureMeaning: meaning });
+        }}
+      >
+        <p className="mb-3">
+          This is the human gate that makes a section <strong>final</strong>.
+          MFA here is a demo checkbox — not a production identity provider.
+        </p>
+        <Field
+          label="Signature meaning"
+          hint="Required. Displayed on the audit event and inspection pack."
+        >
+          <select
+            value={meaning}
+            onChange={(e) => setMeaning(e.target.value)}
+            className="w-full rounded border border-line bg-surface px-2 py-1 text-xs text-ink"
+          >
+            {SIGNATURE_MEANINGS.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <p className="mt-2 text-xs leading-relaxed text-slate">
+          {SIGNATURE_MEANING_HELP[meaning] ??
+            "Pick the meaning that matches what you actually did. It is stored on the audit event."}
+        </p>
+        <label className="mt-3 flex items-center gap-2 text-xs text-ink">
+          <input
+            type="checkbox"
+            checked={mfaConfirmed}
+            onChange={(e) => setMfaConfirmed(e.target.checked)}
+          />
+          MFA challenge completed (demo only)
+        </label>
+      </ConfirmDialog>
     </AppShell>
   );
 }

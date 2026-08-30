@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { generateDraft } from "@/lib/services/drafts";
+import { gateApi } from "@/lib/rbac-api";
 
 /** LangGraph + OpenAI can exceed default serverless timeouts */
 export const maxDuration = 120;
@@ -12,6 +13,8 @@ export async function POST(
   const { sectionId } = await context.params;
   const decoded = decodeURIComponent(sectionId);
   const body = await request.json().catch(() => ({}));
+  const denied = gateApi(request, new URL(request.url).pathname, "POST", body);
+  if (denied) return denied;
 
   try {
     const result = await generateDraft({

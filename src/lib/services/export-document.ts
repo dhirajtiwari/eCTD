@@ -34,6 +34,10 @@ import { sectionModule, sectionTitle } from "@/lib/section-meta";
 import { resolveBlockProvenance, buildCitationMap } from "./provenance";
 import { recordAudit } from "./audit";
 import { stabilityTable } from "@/lib/data/mock";
+import {
+  pageGeometryForProgram,
+  type PageGeometry,
+} from "@/lib/data/ha-standards-catalog";
 
 export type ExportFormat = "docx" | "pdf";
 
@@ -50,6 +54,7 @@ export interface ExportMeta {
   draftBanner: boolean;
   generatedAt: string;
   ectdNotes: string[];
+  pageGeometry: PageGeometry;
 }
 
 function slugTitle(title: string): string {
@@ -106,6 +111,8 @@ export function buildExportMeta(
   const leaf = store.tocLeaves.find((l) => l.section === sectionId);
   const base = fileBase(sectionId, title, module);
   const draftBanner = status !== "final" && status !== "published";
+  const pageGeometry = pageGeometryForProgram(program);
+  const lead = program.regions[0] ?? "FDA";
 
   return {
     sectionId,
@@ -119,9 +126,10 @@ export function buildExportMeta(
     isSubmissionCandidate: !draftBanner,
     draftBanner,
     generatedAt: new Date().toISOString(),
+    pageGeometry,
     ectdNotes: [
       "eCTD delivers this leaf as a PDF inside a sequence folder with index.xml / regional XML — not as a standalone DOCX.",
-      "FDA: US Letter, embedded fonts, no security, searchable text; bookmarks recommended when >5 pages.",
+      `${lead}: ${pageGeometry.name}, embedded fonts, no security, searchable text; bookmarks recommended when >5 pages.`,
       "Inter-leaf hyperlinks must resolve after package assembly (M2-28 / GAP-02).",
       "Numeric tables must match validated datasets (CC-03); provenance appendix supports audit (CC-02).",
       draftBanner
@@ -677,10 +685,9 @@ export async function exportSectionDocx(
       {
         properties: {
           page: {
-            // US Letter — FDA default
             size: {
-              width: convertInchesToTwip(8.5),
-              height: convertInchesToTwip(11),
+              width: convertInchesToTwip(meta.pageGeometry.widthIn),
+              height: convertInchesToTwip(meta.pageGeometry.heightIn),
             },
             margin: {
               top: convertInchesToTwip(1),
@@ -770,7 +777,7 @@ export async function exportSectionDocx(
   };
 }
 
-/** ---------- PDF (pdf-lib) — portable in Next.js, US Letter, standard fonts ---------- */
+/** ---------- PDF (pdf-lib) — portable in Next.js, region page size, standard fonts ---------- */
 
 type PdfCtx = {
   pdf: PDFLibDocument;
@@ -784,19 +791,21 @@ type PdfCtx = {
   width: number;
   bottom: number;
   meta: ExportMeta;
+  pageWidth: number;
+  pageHeight: number;
+  headerY: number;
 };
 
 function newPage(ctx: PdfCtx): void {
-  ctx.page = ctx.pdf.addPage([612, 792]); // US Letter
-  ctx.y = 720;
-  // Header
+  ctx.page = ctx.pdf.addPage([ctx.pageWidth, ctx.pageHeight]);
+  ctx.y = ctx.pageHeight - 72;
   ctx.page.drawText(
     `${ctx.meta.program.code} · Seq ${ctx.meta.program.sequence} · ${ctx.meta.sectionId} ${ctx.meta.title}${
       ctx.meta.draftBanner ? "  |  DRAFT" : "  |  FINAL CANDIDATE"
     }`.slice(0, 110),
     {
       x: ctx.left,
-      y: 760,
+      y: ctx.headerY,
       size: 8,
       font: ctx.font,
       color: rgb(0.36, 0.42, 0.52),
@@ -898,27 +907,30 @@ export async function exportSectionPdf(
   const fontSerif = await pdf.embedFont(StandardFonts.TimesRoman);
   const fontSerifBold = await pdf.embedFont(StandardFonts.TimesRomanBold);
 
+  const geom = meta.pageGeometry;
   const ctx: PdfCtx = {
     pdf,
-    page: pdf.addPage([612, 792]),
+    page: pdf.addPage([geom.width, geom.height]),
     font,
     fontBold,
     fontSerif,
     fontSerifBold,
-    y: 720,
+    y: geom.height - 72,
     left: 72,
-    width: 468,
+    width: geom.width - 144,
     bottom: 72,
     meta,
+    pageWidth: geom.width,
+    pageHeight: geom.height,
+    headerY: geom.height - 32,
   };
-  // header on first page
   ctx.page.drawText(
     `${meta.program.code} · Seq ${meta.program.sequence} · ${meta.sectionId}${
       meta.draftBanner ? "  |  DRAFT — NOT FOR SUBMISSION" : "  |  FINAL CANDIDATE"
     }`.slice(0, 110),
     {
       x: ctx.left,
-      y: 760,
+      y: ctx.headerY,
       size: 8,
       font: ctx.font,
       color: rgb(0.36, 0.42, 0.52),
@@ -1070,7 +1082,7 @@ export async function exportSectionPdf(
         size: 8,
         font: ctx.font,
         color: rgb(0.36, 0.42, 0.52),
-        maxWidth: 468,
+        maxWidth: ctx.width,
       }
     );
   });
@@ -1084,7 +1096,7 @@ export async function exportSectionPdf(
     action: "GENERATE",
     entity: "Export",
     entityId: sectionId,
-    detail: `PDF export ${meta.leafPath} · status ${meta.status} · US Letter · ${total} page(s)`,
+    detail: `PDF export ${meta.leafPath} · status ${meta.status} · ${meta.pageGeometry.name} · ${total} page(s)`,
     programId: meta.program.id,
   });
 

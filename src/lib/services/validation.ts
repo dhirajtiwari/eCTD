@@ -19,10 +19,33 @@ import {
   PDF_TECHNICAL_BASELINE,
   haForRegion,
 } from "@/lib/data/ha-standards-catalog";
+import { validateBackboneXml } from "./xml-validation";
+import { regionalPayloads } from "./regional-xml";
+import { snapshotEffectivePins } from "./regulatory-pins";
 
-function checksum(input: string): string {
-  return createHash("sha256").update(input).digest("hex").slice(0, 16);
+export { buildUsRegionalXml } from "./regional-xml";
+
+/** Stable demo UUID (urn:uuid) derived from a seed. */
+function uuidFrom(seed: string): string {
+  const h = createHash("md5").update(seed).digest("hex");
+  return `urn:uuid:${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 }
+
+/** eCTD v3.2.2 mandates MD5 leaf checksums; v4.0 uses SHA-256. Full-length hex. */
+export function leafChecksum(ectdVersion: string, input: string | Buffer): string {
+  return createHash(ectdVersion === "4.0" ? "sha256" : "md5")
+    .update(input)
+    .digest("hex");
+}
+
+/** ICH v3.2.2 backbone module container element names. */
+const V322_MODULE_ELEMENT: Record<number, string> = {
+  1: "m1-administrative-information-and-prescribing-information",
+  2: "m2-common-technical-document-summaries",
+  3: "m3-quality",
+  4: "m4-nonclinical-study-reports",
+  5: "m5-clinical-study-reports",
+};
 
 function leafFileName(section: string, title: string, module: number): string {
   const slug = title
@@ -32,6 +55,26 @@ function leafFileName(section: string, title: string, module: number): string {
     .slice(0, 40);
   const sec = section.replace(/\./g, "");
   return `m${module}/${sec}-${slug}.pdf`;
+}
+
+/** Structural leaf list for the current TOC (for backbone build + validation). */
+export function toPackageLeaves(
+  program: NonNullable<ReturnType<typeof getValidation>["program"]>
+): PackageLeafFile[] {
+  return store.tocLeaves.map((l) => {
+    const mod = l.module || sectionModule(l.section);
+    return {
+      section: l.section,
+      title: l.title,
+      module: mod,
+      lifecycle: l.lifecycle,
+      status: store.sectionStatus[l.section] ?? l.status,
+      file: leafFileName(l.section, l.title, mod),
+      checksum: leafChecksum(program.ectdVersion, `${l.section}|${l.title}`),
+      keyword:
+        program.ectdVersion === "4.0" ? keywordForLeaf(l.section) : undefined,
+    };
+  });
 }
 
 /** Deterministic publishing agent (ARC-05) — not LLM-generative */
@@ -218,8 +261,15 @@ export function runValidationSuite(programId: string): {
     }
   }
 
+  // Real backbone XML validation (well-formedness + structure)
+  if (program) {
+    const structuralLeaves = toPackageLeaves(program);
+    const backboneXml = buildBackboneXml(program, structuralLeaves);
+    dynamic.push(...validateBackboneXml(backboneXml, program.ectdVersion, agency));
+  }
+
   // Drop remediated CV/STF/HL issues
-  let base = existing.filter((i) => {
+  const base = existing.filter((i) => {
     if (
       i.code === "ICH-CV-04" &&
       i.leaf &&
@@ -282,22 +332,32 @@ export function getValidation(programId: string) {
   const issues = store.validationIssues[programId] ?? [];
   const hl = getHyperlinkReport(programId);
   const hasHlBroken = hl.broken > 0;
+  const hlCheck = {
+    name: "Hyperlink integrity",
+    status: (hasHlBroken ? "fail" : "pass") as "pass" | "warn" | "fail",
+  };
+  const alwaysChecks = [
+    hlCheck,
+    { name: "Bookmark hierarchy", status: "warn" as const },
+    { name: "Path length / naming", status: "pass" as const },
+    { name: "Checksum presence", status: "pass" as const },
+  ];
+  // Real per-leaf technical checks when available (from runPdfTechnicalChecks),
+  // else conservative defaults until a leaf PDF has been inspected.
+  const realPdf = store.pdfChecks[programId] ?? [];
+  const pdfChecks = realPdf.length
+    ? [...realPdf, ...alwaysChecks]
+    : [
+        { name: "Font embedding", status: "warn" as const },
+        { name: "Page size / orientation", status: "pass" as const },
+        { name: "Searchable text", status: "pass" as const },
+        ...alwaysChecks,
+      ];
   return {
     program,
     issues,
     blocked: issues.some((i) => i.severity === "error"),
-    pdfChecks: [
-      { name: "Font embedding", status: "pass" as const },
-      { name: "Bookmark hierarchy", status: "warn" as const },
-      {
-        name: "Hyperlink integrity",
-        status: (hasHlBroken ? "fail" : "pass") as "pass" | "warn" | "fail",
-      },
-      { name: "Page size / orientation", status: "pass" as const },
-      { name: "Searchable text", status: "pass" as const },
-      { name: "Path length / naming", status: "pass" as const },
-      { name: "Checksum presence", status: "pass" as const },
-    ],
+    pdfChecks,
     lastPackage: store.assembledPackages[programId] ?? null,
     hyperlinks: hl,
     keywords: store.leafKeywords,
@@ -313,55 +373,104 @@ export function getValidation(programId: string) {
   };
 }
 
-function buildBackboneXml(
+export function buildBackboneXml(
   program: NonNullable<ReturnType<typeof getValidation>["program"]>,
   leaves: PackageLeafFile[]
 ): string {
   if (program.ectdVersion === "4.0") {
-    const docs = leaves
-      .map((l) => {
-        const uuid = `urn:uuid:${checksum(`doc-${program.id}-${l.section}`)}-${checksum(l.file).slice(0, 8)}`;
-        return `    <document id="${escapeXml(l.section)}" uuid="${uuid}" keyword="${l.keyword ?? "quality"}" contextOfUse="${escapeXml(l.section)}" lifecycle="${l.lifecycle}">
-      <title>${escapeXml(l.title)}</title>
-      <file checksum-type="SHA-256" checksum="${l.checksum}">${l.file}</file>
-    </document>`;
-      })
-      .join("\n");
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Demo eCTD v4.0 RPS-style submission unit (NOT agency-certified).
-     CV: ${ICH_ECTD_V4.controlledVocabularyPackage}
-     IG: ${ICH_ECTD_V4.implementationGuidePackage}
-     File formats: ${ICH_ECTD_V4.fileFormatSpec}
-     FDA: new applications only; no v3↔v4 forward compatibility. -->
-<rps:submissionUnit xmlns:rps="urn:hl7-org:v3" xmlns:ectd="urn:ich:eCTD:v4"
-    application="${escapeXml(program.code)}"
-    sequenceNumber="${program.sequence}"
-    ectdVersion="4.0">
-  <sender>Aether Bio</sender>
-  <receiver>${program.regions[0]}</receiver>
-  <controlledVocabulary package="${ICH_CV_PACKAGE.name}" version="${ICH_CV_PACKAGE.version}" effective="${ICH_CV_PACKAGE.effectiveDate}"/>
-  <regions>${program.regions.join(",")}</regions>
-${docs}
-</rps:submissionUnit>
-`;
+    return buildRpsSubmissionUnit(program, leaves);
   }
 
-  const entries = leaves
-    .map(
-      (l) =>
-        `  <leaf ID="leaf-${l.section.replace(/\./g, "-")}" operation="${l.lifecycle}" checksum-type="SHA-256" checksum="${l.checksum}" xlink:href="${l.file}">\n    <title>${escapeXml(l.title)}</title>\n  </leaf>`
-    )
+  const moduleBlocks = ([1, 2, 3, 4, 5] as const)
+    .map((mod) => {
+      const modLeaves = leaves.filter(
+        (l) => (l.module || sectionModule(l.section)) === mod
+      );
+      if (!modLeaves.length) return "";
+      const leafXml = modLeaves
+        .map(
+          (l) =>
+            `      <leaf ID="leaf-${l.section.replace(/\./g, "-")}" operation="${l.lifecycle}" xlink:type="simple" xlink:href="${l.file}" checksum-type="md5" checksum="${l.checksum}">\n        <title>${escapeXml(l.title)}</title>\n      </leaf>`
+        )
+        .join("\n");
+      return `  <${V322_MODULE_ELEMENT[mod]}>\n${leafXml}\n  </${V322_MODULE_ELEMENT[mod]}>`;
+    })
+    .filter(Boolean)
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- Demo eCTD v3.2.2 index.xml backbone (not agency-certified) -->
 <!DOCTYPE ectd:ectd SYSTEM "util/dtd/ich-ectd-3-2.dtd">
-<ectd:ectd xmlns:ectd="http://www.ich.org/ectd" xmlns:xlink="http://www.w3c.org/1999/xlink" dtd-version="3.2">
-  <m1-administrative>
-    <application-number>${program.code}</application-number>
-    <sequence-number>${program.sequence}</sequence-number>
-  </m1-administrative>
-${entries}
+<?xml-stylesheet type="text/xsl" href="util/style/ectd-2-0.xsl"?>
+<ectd:ectd xmlns:ectd="http://www.ich.org/ectd" xmlns:xlink="http://www.w3.org/1999/xlink" dtd-version="3.2">
+${moduleBlocks}
 </ectd:ectd>
+`;
+}
+
+/** ICH eCTD v4.0 / HL7 RPS R2 submission unit (demo — not agency-certified). */
+function buildRpsSubmissionUnit(
+  program: NonNullable<ReturnType<typeof getValidation>["program"]>,
+  leaves: PackageLeafFile[]
+): string {
+  const OID_SU_TYPE = "2.16.840.1.113883.3.989.2.2.1.1.1";
+  const OID_SUB_TYPE = "2.16.840.1.113883.3.989.2.2.1.1.2";
+  const OID_COU_KEYWORD = "2.16.840.1.113883.3.989.2.2.1.2.1";
+  const effectiveTime = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const suId = uuidFrom(`su-${program.id}-${program.sequence}`);
+  const subId = uuidFrom(`sub-${program.id}`);
+
+  const components = leaves
+    .map((l, i) => {
+      const docUuid = uuidFrom(`doc-${program.id}-${l.section}`);
+      const couUuid = uuidFrom(`cou-${program.id}-${l.section}`);
+      const keyword = l.keyword ?? "quality";
+      return `  <component>
+    <priorityNumber value="${i + 1}"/>
+    <contextOfUse>
+      <id root="${couUuid}"/>
+      <code code="${escapeXml(keyword)}" codeSystem="${OID_COU_KEYWORD}" displayName="${escapeXml(l.title)}"/>
+      <statusCode code="active"/>
+      <derivedFrom typeCode="DRIV">
+        <documentReference>
+          <id root="${docUuid}"/>
+        </documentReference>
+      </derivedFrom>
+    </contextOfUse>
+  </component>
+  <component>
+    <document>
+      <id root="${docUuid}"/>
+      <title>${escapeXml(l.title)}</title>
+      <text integrityCheckAlgorithm="SHA256" mediaType="application/pdf">
+        <reference value="${l.file}"/>
+        <integrityCheck>${l.checksum}</integrityCheck>
+      </text>
+    </document>
+  </component>`;
+    })
+    .join("\n");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Demo eCTD v4.0 (ICH M8 / HL7 RPS R2) submission unit (NOT agency-certified).
+     CV: ${ICH_ECTD_V4.controlledVocabularyPackage}
+     IG: ${ICH_ECTD_V4.implementationGuidePackage}
+     File formats: ${ICH_ECTD_V4.fileFormatSpec}
+     FDA: new applications only; no v3<->v4 forward compatibility. -->
+<submissionUnit xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <id root="${suId}" extension="${program.sequence}"/>
+  <code code="ectd-submission-unit" codeSystem="${OID_SU_TYPE}" displayName="eCTD Submission Unit"/>
+  <title>${escapeXml(program.code)} sequence ${program.sequence}</title>
+  <statusCode code="active"/>
+  <effectiveTime value="${effectiveTime}"/>
+  <componentOf>
+    <submission>
+      <id root="${subId}" extension="${escapeXml(program.code)}"/>
+      <code code="original" codeSystem="${OID_SUB_TYPE}" displayName="Original Application"/>
+      <sequenceNumber value="${program.sequence}"/>
+    </submission>
+  </componentOf>
+${components}
+</submissionUnit>
 `;
 }
 
@@ -402,7 +511,7 @@ export function assemblePackage(programId: string): EctdPackage | null {
       lifecycle: l.lifecycle,
       status: store.sectionStatus[l.section] ?? l.status,
       file,
-      checksum: checksum(contentKey),
+      checksum: leafChecksum(program.ectdVersion, contentKey),
       keyword:
         program.ectdVersion === "4.0"
           ? keywordForLeaf(l.section)
@@ -417,8 +526,10 @@ export function assemblePackage(programId: string): EctdPackage | null {
       ? "rps-message.xml (eCTD v4.0)"
       : "index.xml (eCTD v3.2.2)";
 
+  const m1Leaves = leaves.filter((l) => l.module === 1);
+  const regionalFiles = regionalPayloads(program, m1Leaves).map((p) => p.xmlPath);
   const treeLines = [
-    `us/`,
+    ...regionalFiles.map((p) => p),
     `  ${program.sequence}/`,
     `    m1/`,
     `    m2/`,
@@ -446,6 +557,7 @@ export function assemblePackage(programId: string): EctdPackage | null {
     validationBlocked: validation.blocked,
     treePreview: treeLines.join("\n"),
     stfXml,
+    regulatoryPinsUsed: snapshotEffectivePins(),
     manifest: {
       fileCount: leaves.length + 2,
       errorCount: validation.summary.errors,

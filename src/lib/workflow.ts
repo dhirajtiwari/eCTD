@@ -70,7 +70,7 @@ export function stepHref(id: WorkflowStepId, programId: string): string {
     case "sources":
       return `/programs/${programId}`;
     case "draft":
-      return `/drafting/3.2.P.8?programId=${programId}`;
+      return `/drafting/${encodeURIComponent("3.2.P.8")}?programId=${programId}`;
     case "review":
       return "/review";
     case "publish":

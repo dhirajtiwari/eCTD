@@ -2,6 +2,7 @@
 
 import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
   AlertTriangle,
   Bot,
@@ -24,6 +25,7 @@ import { NextStepBanner } from "@/components/layout/NextStepBanner";
 import { ProvenanceChip } from "@/components/ui/ProvenanceChip";
 import { ConfidenceBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
+import { ToastBar } from "@/components/ui/Toast";
 import { Card } from "@/components/ui/Card";
 import { MarkdownContent } from "@/components/ui/MarkdownContent";
 import { SourceOverlay } from "@/components/provenance/SourceOverlay";
@@ -60,6 +62,39 @@ type DraftResponse = {
   finalization: { allowed: boolean; reason: string };
   programId?: string;
   citations?: CitationLink[];
+  conformance?: ContentConformance;
+  complyingWith?: {
+    requirements: {
+      id: string;
+      obligation: string;
+      source: string;
+      text: string;
+      ctdSection: string;
+    }[];
+    generatePins: {
+      pinId: string;
+      title: string;
+      officialVersion: string;
+      issueDate: string;
+    }[];
+    libraryPins: { pinId: string; officialVersion: string; title: string }[];
+  };
+};
+
+type ContentFinding = {
+  id: string;
+  severity: "error" | "warning" | "info";
+  code: string;
+  message: string;
+  blockId?: string;
+};
+
+type ContentConformance = {
+  section: string;
+  provenanceCoverage: number;
+  blocked: boolean;
+  summary: { errors: number; warnings: number; info: number };
+  findings: ContentFinding[];
 };
 
 type GenerateResponse = {
@@ -104,7 +139,9 @@ function DraftingWorkspaceInner({
 }: {
   params: Promise<{ sectionId: string }>;
 }) {
-  const { user } = useCurrentUser();
+  const { user, can } = useCurrentUser();
+  const canDraft = can("draft.generate");
+  const canSubmit = can("draft.submit");
   const { setProgramId: rememberProgram } = useActiveProgram();
   const { sectionId: raw } = use(params);
   const sectionId = decodeURIComponent(raw);
@@ -126,6 +163,7 @@ function DraftingWorkspaceInner({
   const [selectedProv, setSelectedProv] = useState<ProvenanceRef | null>(null);
   const [prompt, setPrompt] = useState("");
   const [railOpen, setRailOpen] = useState(true);
+  const [pane, setPane] = useState<"sources" | "draft" | "citations">("draft");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -137,6 +175,12 @@ function DraftingWorkspaceInner({
   const [overlay, setOverlay] = useState<OverlayHighlight | null>(null);
   const [activeCitationId, setActiveCitationId] = useState<string | null>(null);
   const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
+  const [conformance, setConformance] = useState<ContentConformance | null>(null);
+  const [ackNext, setAckNext] = useState(false);
+  const [complyingWith, setComplyingWith] = useState<
+    DraftResponse["complyingWith"] | null
+  >(null);
+  const [showRules, setShowRules] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -159,6 +203,8 @@ function DraftingWorkspaceInner({
         data.citations ??
           buildCitationMapFromBlocks(data.blocks, data.sources)
       );
+      setConformance(data.conformance ?? null);
+      setComplyingWith(data.complyingWith ?? null);
       setDirty(false);
       const act = await apiGet<{ activity: AgentActivity[] }>(
         "/api/agents/activity"
@@ -233,6 +279,8 @@ function DraftingWorkspaceInner({
       setBlocks(data.blocks);
       setStatus(data.status);
       setFinalization(data.finalization);
+      setConformance(data.conformance ?? null);
+      setAckNext(false);
       setDirty(false);
       setEditingId(null);
       setToast("Human edit saved · audit recorded");
@@ -292,6 +340,7 @@ function DraftingWorkspaceInner({
       setFinalization(data.finalization);
       setTitle(data.title);
       setDomainLabel(data.domainLabel);
+      setComplyingWith(data.complyingWith ?? null);
       // Prefer first resolved citation for left-pane highlight (overlay on click)
       const firstCite = (
         data.citations ??
@@ -319,16 +368,38 @@ function DraftingWorkspaceInner({
     }
     setBusy(true);
     try {
-      await apiPost(
+      const res = await fetch(
         `/api/drafts/${encodeURIComponent(sectionId)}/submit-review`,
-        { actor: user.name, programId }
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            actor: user.name,
+            programId,
+            acknowledgeConformance: ackNext,
+          }),
+        }
       );
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 422 && data.blocked) {
+        setConformance(data.conformance);
+        setAckNext(true);
+        setToast(
+          `Blocked by content conformance (${data.conformance.summary.errors} error(s)). Resolve, or click Submit again to acknowledge and override.`
+        );
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(data.error ?? "Submit failed");
+      }
+      setConformance(data.conformance ?? conformance);
+      setAckNext(false);
       setStatus("in_review");
-      setToast("Submitted to multi-tier review queue (M2-23)");
-      const data = await apiGet<DraftResponse>(
+      setToast("Submitted to the review queue.");
+      const fresh = await apiGet<DraftResponse>(
         `/api/drafts/${encodeURIComponent(sectionId)}?programId=${encodeURIComponent(programId)}`
       );
-      setFinalization(data.finalization);
+      setFinalization(fresh.finalization);
     } catch (e) {
       setToast(e instanceof Error ? e.message : "Submit failed");
     } finally {
@@ -349,14 +420,24 @@ function DraftingWorkspaceInner({
 
   return (
     <AppShell
-      title={`Drafting · ${sectionId} ${title}`}
+      title={`Draft · ${sectionId}`}
       subtitle={`Step 4 — generate from this dossier’s sources and SOPs, then edit. Human sign-off is still required.`}
       actions={
         <div className="flex items-center gap-2">
-          <StatusBadge status={status} />
+          <Link href={`/programs/${programId}`} className="hidden sm:block">
+            <Button size="sm" variant="ghost" aria-label="Back to data room">
+              Back to data room
+            </Button>
+          </Link>
+          <span className="hidden md:inline-flex">
+            <StatusBadge status={status} />
+          </span>
           <Button
             size="sm"
             variant="secondary"
+            className="hidden lg:inline-flex"
+            aria-label={railOpen ? "Hide citation rail" : "Show citation rail"}
+            aria-expanded={railOpen}
             onClick={() => setRailOpen((v) => !v)}
           >
             <PanelRightOpen className="h-3.5 w-3.5" />
@@ -365,11 +446,13 @@ function DraftingWorkspaceInner({
       }
     >
       {toast && (
-        <div className="border-b border-verified/20 bg-verified-soft/50 px-4 py-2 text-center text-xs text-verified">
-          {toast}
-        </div>
+        <ToastBar
+          message={toast}
+          tone="success"
+          onDismiss={() => setToast(null)}
+        />
       )}
-      <div className="border-b border-line px-4 py-2">
+      <div className="hidden border-b border-line px-4 py-2 md:block">
         <NextStepBanner
           step={4}
           title={
@@ -384,17 +467,103 @@ function DraftingWorkspaceInner({
           citations. Agents cannot finalize — only a signatory e-sign can.
         </NextStepBanner>
       </div>
-      <div className="flex h-[calc(100vh-12.5rem)] min-h-0">
-        <aside className="flex w-[320px] shrink-0 flex-col border-r border-line bg-surface">
+      <div className="flex gap-1 border-b border-line px-3 py-1.5 lg:hidden">
+        {(
+          [
+            ["sources", "Sources"],
+            ["draft", "Draft"],
+            ["citations", "Citations"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => {
+              setPane(id);
+              if (id === "citations") setRailOpen(true);
+            }}
+            className={cn(
+              "rounded-full px-3 py-1 text-xs font-medium",
+              pane === id
+                ? "bg-chrome text-white"
+                : "text-slate hover:bg-surface-2"
+            )}
+            aria-current={pane === id ? "page" : undefined}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="flex h-[calc(100vh-12.5rem)] min-h-0 max-lg:h-[calc(100vh-10rem)]">
+        <aside
+          className={cn(
+            "flex w-[320px] shrink-0 flex-col border-r border-line bg-surface max-lg:w-full",
+            pane !== "sources" && "max-lg:hidden"
+          )}
+          role="region"
+          aria-label="Source viewer"
+        >
           <div className="border-b border-line px-3 py-2.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate">
+            <div className="text-meta font-semibold uppercase tracking-wider text-slate">
               Source viewer · dossier then SOP then library
             </div>
-            <p className="mt-1 text-[10px] text-slate">
+            <p className="mt-1 text-meta text-slate">
               {dossierSources.length} dossier file
               {dossierSources.length === 1 ? "" : "s"} · {sopSources.length} SOP
               {sopSources.length === 1 ? "" : "s"} · {sources.length} retrieved
             </p>
+            {complyingWith && (
+              <div className="mt-2 rounded-md border border-line bg-surface-2/60 p-2">
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between text-left text-meta font-semibold uppercase tracking-wider text-slate"
+                  onClick={() => setShowRules((v) => !v)}
+                >
+                  Complying with
+                  <span className="font-mono font-normal normal-case">
+                    {complyingWith.generatePins.length} pins ·{" "}
+                    {complyingWith.requirements.length} reqs
+                    {showRules ? " ▾" : " ▸"}
+                  </span>
+                </button>
+                {showRules && (
+                  <div className="mt-2 space-y-2 text-meta text-slate">
+                    <p className="text-ink">
+                      Generate uses this leaf’s rules and product evidence — not
+                      the whole library. Full approved library:{" "}
+                      {complyingWith.libraryPins.length} pins (
+                      <a href="/guidelines" className="text-accent hover:underline">
+                        guidelines
+                      </a>
+                      ).
+                    </p>
+                    <div>
+                      <div className="font-semibold text-ink">Official pins for this leaf</div>
+                      <ul className="mt-0.5 space-y-0.5">
+                        {complyingWith.generatePins.map((p) => (
+                          <li key={p.pinId} className="font-mono">
+                            {p.officialVersion} · {p.title}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <div className="font-semibold text-ink">Binding requirement units</div>
+                      <ul className="mt-0.5 space-y-1">
+                        {complyingWith.requirements.map((r) => (
+                          <li key={r.id}>
+                            <span className="font-mono text-ink">
+                              {r.id}
+                            </span>{" "}
+                            {r.obligation} · {r.source}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="mt-1 font-mono text-xs font-medium text-ink">
               {activeSource?.id ?? "—"}
               {selectedProv?.page != null && (
@@ -412,12 +581,13 @@ function DraftingWorkspaceInner({
                   setSelectedProv(null);
                 }}
                 className={cn(
-                  "shrink-0 rounded-md px-2 py-1 font-mono text-[10px] transition-colors",
+                  "shrink-0 rounded-md px-2 py-1 font-mono text-meta transition-colors",
                   activeSource?.id === s.id
-                    ? "bg-ink text-white"
+                    ? "bg-chrome text-white"
                     : "bg-surface-2 text-slate hover:text-ink"
                 )}
               >
+                {s.system === "GUIDANCE" ? "rule " : ""}
                 {s.id}
               </button>
             ))}
@@ -448,30 +618,36 @@ function DraftingWorkspaceInner({
             )}
           </div>
           <div className="border-t border-line p-2">
-            <div className="flex items-center gap-1.5 text-[10px] text-slate">
+            <div className="flex items-center gap-1.5 text-meta text-slate">
               <Database className="h-3 w-3" />
               Click a provenance chip → overlay with exact snippet highlight
             </div>
           </div>
         </aside>
 
-        <section className="flex min-w-0 flex-1 flex-col bg-paper">
-          <div className="flex items-center justify-between gap-2 border-b border-line bg-surface/80 px-4 py-2">
+        <section
+          className={cn(
+            "flex min-w-0 flex-1 flex-col bg-paper",
+            pane !== "draft" && "max-lg:hidden"
+          )}
+          aria-label="Draft editor"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/80 px-4 py-2">
             <div className="flex items-center gap-2 text-xs text-slate">
               <span className="font-mono font-medium text-ink">{sectionId}</span>
               <ChevronRight className="h-3 w-3" />
-              <span>{domainLabel}</span>
+              <span className="hidden sm:inline">{domainLabel}</span>
               {dirty && (
-                <span className="rounded bg-pending-soft px-1.5 py-0.5 text-[10px] text-pending">
+                <span className="rounded bg-pending-soft px-1.5 py-0.5 text-meta text-pending">
                   Unsaved edits
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={busy || !dirty || status === "final"}
+                disabled={busy || !dirty || status === "final" || !canDraft}
                 onClick={() => void saveEdits()}
               >
                 <Save className="h-3.5 w-3.5" />
@@ -480,7 +656,7 @@ function DraftingWorkspaceInner({
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={busy || status === "final"}
+                disabled={busy || status === "final" || !canDraft}
                 onClick={() => void runGenerate()}
               >
                 {busy ? (
@@ -493,7 +669,7 @@ function DraftingWorkspaceInner({
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={busy || status === "final"}
+                disabled={busy || status === "final" || !canDraft}
                 onClick={() => void runGenerate()}
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
@@ -502,10 +678,10 @@ function DraftingWorkspaceInner({
               <Button
                 size="sm"
                 variant="primary"
-                disabled={busy || status === "final" || !blocks.length}
+                disabled={busy || status === "final" || !blocks.length || !canSubmit}
                 onClick={() => void submitReview()}
               >
-                Submit for review
+                {ackNext ? "Acknowledge & submit" : "Submit for review"}
               </Button>
               <a
                 href={`/api/export/section/${encodeURIComponent(sectionId)}?format=docx&programId=${encodeURIComponent(programId)}`}
@@ -521,10 +697,10 @@ function DraftingWorkspaceInner({
               <a
                 href={`/api/export/section/${encodeURIComponent(sectionId)}?format=pdf&programId=${encodeURIComponent(programId)}`}
                 className={cn(
-                  "inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-xs)] border border-transparent bg-ink px-2.5 text-xs font-medium text-white hover:bg-ink-elevated",
+                  "inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-xs)] border border-transparent bg-chrome px-2.5 text-xs font-medium text-white hover:bg-chrome-elevated",
                   (!blocks.length || busy) && "pointer-events-none opacity-45"
                 )}
-                title="Download CTD leaf PDF (eCTD leaf candidate — US Letter)"
+                title="Download CTD leaf PDF (eCTD leaf candidate — lead-region page size)"
               >
                 <FileDown className="h-3.5 w-3.5" />
                 PDF leaf
@@ -533,8 +709,83 @@ function DraftingWorkspaceInner({
           </div>
 
           {criticNote && (
-            <div className="border-b border-line bg-accent-soft/40 px-4 py-1.5 text-[11px] text-accent">
+            <div className="border-b border-line bg-accent-soft/40 px-4 py-1.5 text-meta text-accent">
               {criticNote}
+            </div>
+          )}
+
+          {conformance && (
+            <div
+              className={cn(
+                "border-b px-4 py-2 text-meta",
+                conformance.blocked
+                  ? "border-flagged/20 bg-flagged-soft/40"
+                  : "border-verified/20 bg-verified-soft/30"
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-ink">
+                  Content conformance · provenance coverage{" "}
+                  {Math.round(conformance.provenanceCoverage * 100)}% ·{" "}
+                  {conformance.summary.errors} error(s) /{" "}
+                  {conformance.summary.warnings} warning(s)
+                </span>
+                <span
+                  className={cn(
+                    "font-mono",
+                    conformance.blocked ? "text-flagged" : "text-verified"
+                  )}
+                >
+                  {conformance.blocked ? "SUBMIT BLOCKED" : "OK"}
+                </span>
+              </div>
+              <ul className="mt-1 space-y-0.5">
+                {conformance.findings
+                  .filter((f) => f.severity !== "info")
+                  .slice(0, 6)
+                  .map((f) => (
+                    <li
+                      key={f.id}
+                      className={cn(
+                        f.severity === "error" ? "text-flagged" : "text-pending"
+                      )}
+                    >
+                      <button
+                        type="button"
+                        className="text-left hover:underline"
+                        onClick={() => {
+                          const target =
+                            (f.blockId
+                              ? blocks.find((b) => b.id === f.blockId)
+                              : undefined) ??
+                            blocks.find((b) =>
+                              (b.content ?? "")
+                                .toLowerCase()
+                                .includes(f.code.toLowerCase())
+                            ) ??
+                            blocks[0];
+                          if (target) {
+                            setFocusedBlockId(target.id);
+                            document
+                              .getElementById(`block-${target.id}`)
+                              ?.scrollIntoView({
+                                behavior: "smooth",
+                                block: "center",
+                              });
+                          }
+                        }}
+                      >
+                        <span className="font-mono">{f.code}</span> — {f.message}
+                      </button>
+                    </li>
+                  ))}
+                {conformance.findings.every((f) => f.severity === "info") && (
+                  <li className="text-verified">
+                    All content conformance checks passed (grounding, ICH M4
+                    completeness).
+                  </li>
+                )}
+              </ul>
             </div>
           )}
 
@@ -552,7 +803,7 @@ function DraftingWorkspaceInner({
                 <Button
                   className="mt-4"
                   variant="primary"
-                  disabled={busy}
+                  disabled={busy || !canDraft}
                   onClick={() => void runGenerate()}
                 >
                   <Sparkles className="h-4 w-4" />
@@ -591,8 +842,8 @@ function DraftingWorkspaceInner({
                               className="mt-1 text-sm"
                               content={block.content}
                             />
-                            <p className="mt-2 text-[11px] text-flagged/80">
-                              {block.flagReason} · routed to named owner (M2-26)
+                            <p className="mt-2 text-meta text-flagged/80">
+                              {block.flagReason} · routed to a named owner
                             </p>
                           </div>
                         </div>
@@ -608,7 +859,7 @@ function DraftingWorkspaceInner({
                         <div className="flex items-center justify-between border-b border-line bg-surface-2 px-3 py-2">
                           <div className="flex items-center gap-2 text-xs font-medium">
                             <Table2 className="h-3.5 w-3.5 text-verified" />
-                            Programmatic table · CC-03
+                            Programmatic table
                           </div>
                           {block.provenance?.map((p) => (
                             <ProvenanceChip
@@ -626,7 +877,8 @@ function DraftingWorkspaceInner({
                                 {table.headers.map((h) => (
                                   <th
                                     key={h}
-                                    className="px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate"
+                                    scope="col"
+                                    className="px-3 py-2 font-mono text-meta font-semibold uppercase tracking-wider text-slate"
                                   >
                                     {h}
                                   </th>
@@ -673,7 +925,7 @@ function DraftingWorkspaceInner({
                       )}
                     >
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-verified">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-meta font-medium uppercase tracking-wider text-verified">
                           {block.isAi ? (
                             <span className="inline-flex items-center gap-1.5">
                               <Bot className="h-3 w-3 shrink-0" />
@@ -691,7 +943,8 @@ function DraftingWorkspaceInner({
                         {block.isAi && status !== "final" && (
                           <button
                             type="button"
-                            className="relative z-10 shrink-0 rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent hover:bg-accent hover:text-white"
+                            aria-label={isEditing ? "Done editing block" : "Edit block"}
+                            className="relative z-10 shrink-0 rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 text-meta font-semibold text-accent hover:bg-accent hover:text-white"
                             onClick={() =>
                               setEditingId(isEditing ? null : block.id)
                             }
@@ -738,7 +991,7 @@ function DraftingWorkspaceInner({
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   rows={2}
-                  disabled={status === "final"}
+                  disabled={status === "final" || !canDraft}
                   placeholder='Ask the agent… e.g. "Expand photostability narrative from PH-88 only"'
                   className="w-full resize-none rounded-xl border border-line bg-surface-2 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:opacity-50"
                 />
@@ -746,30 +999,37 @@ function DraftingWorkspaceInner({
               <Button
                 variant="primary"
                 size="lg"
-                disabled={busy || status === "final"}
+                disabled={busy || status === "final" || !canDraft}
                 onClick={() => void runGenerate()}
               >
                 <Sparkles className="h-4 w-4" />
                 Generate
               </Button>
             </div>
-            <p className="mx-auto mt-1.5 max-w-2xl text-center text-[10px] text-slate-soft">
-              POST /api/drafts/…/generate · orchestrator → retrieval → specialist
-              → critic · never final without e-sign
+            <p className="mx-auto mt-1.5 max-w-2xl text-center text-meta text-slate-soft">
+              Generates from this dossier’s sources. A person still has to sign
+              before the leaf can go final.
             </p>
           </div>
         </section>
 
-        {railOpen && (
-          <aside className="flex w-[300px] shrink-0 flex-col border-l border-line bg-surface animate-slide-in">
+        {(railOpen || pane === "citations") && (
+          <aside
+            className={cn(
+              "flex w-[300px] shrink-0 flex-col border-l border-line bg-surface animate-slide-in max-lg:w-full",
+              pane !== "citations" && "max-lg:hidden"
+            )}
+            role="region"
+            aria-label="Citations and agents"
+          >
             <div className="border-b border-line px-3 py-2.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate">
+              <div className="text-meta font-semibold uppercase tracking-wider text-slate">
                 Status · citations · agents
               </div>
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto p-3">
               <Card padding="sm">
-                <div className="text-[11px] font-semibold text-ink">
+                <div className="text-meta font-semibold text-ink">
                   Section state
                 </div>
                 <div className="mt-2 space-y-1.5 text-xs">
@@ -778,12 +1038,12 @@ function DraftingWorkspaceInner({
                   <Row k="Domain" v={domainLabel} />
                   <Row
                     k="Program"
-                    v={<span className="font-mono text-[10px]">{programId}</span>}
+                    v={<span className="font-mono text-meta">{programId}</span>}
                   />
                   <Row
                     k="SOP bound"
                     v={
-                      <span className="font-mono text-[10px]">
+                      <span className="font-mono text-meta">
                         SOP-REG-014 v3.2
                       </span>
                     }
@@ -798,7 +1058,7 @@ function DraftingWorkspaceInner({
               />
 
               <div>
-                <div className="mb-2 text-[11px] font-semibold">
+                <div className="mb-2 text-meta font-semibold">
                   Claims · {claims.length}
                   {citationCount > 0 && (
                     <span className="ml-1 font-normal text-slate">
@@ -825,7 +1085,7 @@ function DraftingWorkspaceInner({
                         }
                       }}
                       className={cn(
-                        "w-full rounded-lg border px-2 py-1.5 text-left text-[11px] transition-colors",
+                        "w-full rounded-lg border px-2 py-1.5 text-left text-meta transition-colors",
                         focusedBlockId === c.id
                           ? "border-accent bg-accent-soft/40"
                           : "border-line hover:border-line-strong"
@@ -843,7 +1103,7 @@ function DraftingWorkspaceInner({
                           : c.content.slice(0, 80) + "…"}
                       </p>
                       {c.provenance?.[0]?.snippet && (
-                        <p className="mt-1 line-clamp-1 font-mono text-[10px] text-verified">
+                        <p className="mt-1 line-clamp-1 font-mono text-meta text-verified">
                           ← {c.provenance[0].sourceId}
                           {c.provenance[0].page != null
                             ? ` p.${c.provenance[0].page}`
@@ -856,14 +1116,14 @@ function DraftingWorkspaceInner({
               </div>
 
               <div>
-                <div className="mb-2 text-[11px] font-semibold">
+                <div className="mb-2 text-meta font-semibold">
                   Agent activity
                 </div>
                 <div className="space-y-1.5">
                   {activity.map((a) => (
                     <div
                       key={a.id}
-                      className="rounded-lg border border-line px-2 py-1.5 text-[11px]"
+                      className="rounded-lg border border-line px-2 py-1.5 text-meta"
                     >
                       <div className="flex items-center gap-1.5">
                         <span
@@ -891,13 +1151,16 @@ function DraftingWorkspaceInner({
               >
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="h-4 w-4 text-verified" />
-                  <div className="text-[11px]">
+                  <div className="text-meta">
                     <p className="font-semibold text-verified">
                       Human gate enforced
                     </p>
                     <p className="mt-0.5 text-slate">
-                      {finalization.reason ||
-                        "Final blocked until qualified e-signature (CC-07 / M2-25)."}
+                      {finalization.reason?.replace(
+                        / \(CC-07 \/ M2-25\)\.?/,
+                        ""
+                      ) ||
+                        "This leaf cannot become final until a qualified person signs."}
                     </p>
                   </div>
                 </div>

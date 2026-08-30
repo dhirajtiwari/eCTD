@@ -19,13 +19,13 @@ export function MissingDossier({
   return (
     <div className="mx-auto max-w-lg space-y-4 p-5">
       <div className="rounded-xl border border-flagged/25 bg-flagged-soft/60 px-4 py-4">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-flagged">
+        <p className="text-meta font-semibold uppercase tracking-wider text-flagged">
           Dossier not in this session
         </p>
         <h2 className="mt-1 font-display text-lg font-semibold">
           We can’t open {requestedId}
         </h2>
-        <p className="mt-2 text-sm text-slate">
+        <p className="mt-2 text-body text-slate">
           {detail ??
             "The demo store was reset or this ID was never created here. The numbered steps were pointing at a leftover dossier."}
         </p>
@@ -54,7 +54,7 @@ export function MissingDossier({
       </div>
       {programs.length > 0 && (
         <div>
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-slate">
+          <p className="mb-2 text-meta font-medium uppercase tracking-wider text-slate">
             Dossiers in this session
           </p>
           <ul className="space-y-1">
@@ -67,7 +67,7 @@ export function MissingDossier({
                 >
                   {p.code}
                 </Link>
-                <span className="ml-2 text-xs text-slate">{p.name}</span>
+                <span className="ml-2 text-meta text-slate">{p.name}</span>
               </li>
             ))}
           </ul>

@@ -21,13 +21,25 @@ import type {
   Program,
 } from "@/lib/types";
 import { sectionModule, sectionTitle } from "@/lib/section-meta";
-import { getHyperlinkReport } from "./publishing-extras";
+import { getHyperlinkReport, keywordForLeaf } from "./publishing-extras";
 import { exportSectionPdf } from "./export-document";
 import { recordAudit } from "./audit";
-import { assemblePackage } from "./validation";
+import { assemblePackage, buildBackboneXml } from "./validation";
+import { regionalPayloads } from "./regional-xml";
+import { runSchemaValidation } from "./schema-validation";
+import { runPdfTechnicalChecks } from "./pdf-validation";
+import { pageGeometryForProgram } from "@/lib/data/ha-standards-catalog";
+import {
+  ICH_ECTD_3_2_DTD,
+  ECTD_2_0_XSL,
+  UTIL_README,
+} from "@/lib/data/ectd-util-assets";
 
-function sha256short(input: string | Buffer): string {
-  return createHash("sha256").update(input).digest("hex").slice(0, 16);
+/** eCTD v3.2.2 mandates MD5 file checksums; v4.0 uses SHA-256. Full-length hex. */
+function fileChecksum(ectdVersion: string, buf: Buffer): string {
+  return createHash(ectdVersion === "4.0" ? "sha256" : "md5")
+    .update(buf)
+    .digest("hex");
 }
 
 function leafRelativePath(section: string, title: string): string {
@@ -40,6 +52,43 @@ function leafRelativePath(section: string, title: string): string {
   const sec = section.replace(/\./g, "");
   return `m${mod}/${sec}-${slug}.pdf`;
 }
+
+/**
+ * EMA-AI-2 / FDA-AI-1 transparency — machine-readable disclosure of AI assistance
+ * per section: which model/CoU produced content and its credibility state at generate time.
+ */
+function buildAiDisclosure(program: Program) {
+  const events = store.generationEvents.filter((e) => e.programId === program.id);
+  const bySection = new Map<string, (typeof events)[number]>();
+  for (const e of events) {
+    const prior = bySection.get(e.sectionId);
+    if (!prior || e.timestamp > prior.timestamp) bySection.set(e.sectionId, e);
+  }
+  const couName = (couId: string) =>
+    store.couRegistry.find((c) => c.id === couId)?.displayName ?? couId;
+  return {
+    application: program.code,
+    programId: program.id,
+    sequence: program.sequence,
+    generatedAt: new Date().toISOString(),
+    statement:
+      "Sections below were drafted with AI assistance under a defined Context of Use; " +
+      "all content is subject to human review and signatory e-signature before final (M2-25/CC-07).",
+    framework: "FDA-2024-D-4689 (draft) · EMA/CHMP/CVMP/83833/2023",
+    aiAssistedSections: [...bySection.values()].map((e) => ({
+      section: e.sectionId,
+      modelId: e.modelId,
+      modelVersion: e.modelVersion,
+      contextOfUse: couName(e.couId),
+      riskClass: e.riskClass,
+      credibility: e.credibilitySnapshot,
+      criticPassed: e.criticPassed,
+      humanApprovalRequired: true,
+      finalStatus: store.sectionStatus[e.sectionId] ?? "drafting",
+    })),
+  };
+}
+
 
 function relativeLink(fromSection: string, toSection: string, anchor?: string): string {
   const fromMod = sectionModule(fromSection);
@@ -98,14 +147,17 @@ type DrawCtx = {
   left: number;
   width: number;
   bottom: number;
+  pageWidth: number;
+  pageHeight: number;
+  headerY: number;
 };
 
 function newPage(ctx: DrawCtx, header: string) {
-  ctx.page = ctx.pdf.addPage([612, 792]);
-  ctx.y = 720;
+  ctx.page = ctx.pdf.addPage([ctx.pageWidth, ctx.pageHeight]);
+  ctx.y = ctx.pageHeight - 72;
   ctx.page.drawText(pdfSafe(header).slice(0, 110), {
     x: ctx.left,
-    y: 760,
+    y: ctx.headerY,
     size: 8,
     font: ctx.font,
     color: rgb(0.36, 0.42, 0.52),
@@ -195,20 +247,24 @@ export async function exportDossierTocPdf(programId: string): Promise<{
 
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const geom = pageGeometryForProgram(program);
 
   const ctx: DrawCtx = {
     pdf,
-    page: pdf.addPage([612, 792]),
+    page: pdf.addPage([geom.width, geom.height]),
     font,
     fontBold,
-    y: 720,
+    y: geom.height - 72,
     left: 72,
-    width: 468,
+    width: geom.width - 144,
     bottom: 72,
+    pageWidth: geom.width,
+    pageHeight: geom.height,
+    headerY: geom.height - 32,
   };
   ctx.page.drawText(header.slice(0, 110), {
     x: 72,
-    y: 760,
+    y: ctx.headerY,
     size: 8,
     font,
     color: rgb(0.36, 0.42, 0.52),
@@ -294,7 +350,7 @@ export async function exportDossierTocPdf(programId: string): Promise<{
   para(ctx, "4. Compliance notes", { size: 12, bold: true, header });
   for (const n of [
     "This TOC is a working/dossier-control PDF - not a substitute for leaf PDFs in m1-m5.",
-    "Each content leaf should be exported as PDF with US Letter, searchable text, no security.",
+    `Each content leaf should be exported as PDF with ${pageGeometryForProgram(program).name}, searchable text, no security.`,
     "Inter-leaf hyperlinks must resolve after ZIP assembly; re-run validation (M2-28/M2-29).",
     "DRAFT leaves remain non-submission until human e-sign (CC-07).",
   ]) {
@@ -358,6 +414,10 @@ export async function buildEctdZip(programId: string): Promise<{
   // Assemble metadata package
   const pkg = assemblePackage(programId);
   if (!pkg) throw new Error("Assemble failed");
+  // Schema-validate the backbone (libxml2/WASM) before packaging.
+  await runSchemaValidation(programId);
+  // Real per-leaf PDF technical checks.
+  await runPdfTechnicalChecks(programId);
 
   const zip = new JSZip();
   const root = `${program.code}/seq${program.sequence}`;
@@ -366,17 +426,6 @@ export async function buildEctdZip(programId: string): Promise<{
   const backboneFile =
     program.ectdVersion === "4.0" ? "submission.xml" : "index.xml";
   zip.file(`${root}/${backboneFile}`, pkg.backboneXml);
-
-  // Regional stub
-  zip.file(
-    `${root}/us/us-regional.xml`,
-    `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Demo FDA regional Module 1 wrapper -->
-<fda-regional application="${program.code}" sequence="${program.sequence}">
-  <regions>${program.regions.join(",")}</regions>
-</fda-regional>
-`
-  );
 
   if (pkg.stfXml) {
     zip.file(`${root}/m5/stf-${program.code}-301.xml`, pkg.stfXml);
@@ -430,10 +479,61 @@ export async function buildEctdZip(programId: string): Promise<{
     leafChecksums.push({
       section: leaf.section,
       file: path,
-      checksum: sha256short(pdfBuf),
+      checksum: fileChecksum(program.ectdVersion, pdfBuf),
       hasContent,
     });
   }
+
+  // Rebuild backbone from REAL leaf-file checksums so index.xml matches the
+  // packaged PDFs (eCTD conformance: leaf checksum == hash of referenced file).
+  const backboneLeaves: PackageLeafFile[] = store.tocLeaves.map((l) => {
+    const mod = l.module || sectionModule(l.section);
+    const c = leafChecksums.find((x) => x.section === l.section);
+    return {
+      section: l.section,
+      title: l.title,
+      module: mod,
+      lifecycle: l.lifecycle,
+      status: store.sectionStatus[l.section] ?? l.status,
+      file: c?.file ?? leafRelativePath(l.section, l.title),
+      checksum: c?.checksum ?? "",
+      keyword:
+        program.ectdVersion === "4.0" ? keywordForLeaf(l.section) : undefined,
+    };
+  });
+  const realBackboneXml = buildBackboneXml(program, backboneLeaves);
+  zip.file(`${root}/${backboneFile}`, realBackboneXml);
+  if (program.ectdVersion !== "4.0") {
+    const indexMd5 = createHash("md5").update(realBackboneXml).digest("hex");
+    zip.file(`${root}/index-md5.txt`, `${indexMd5}\n`);
+    // Ship the DTD + stylesheet the index.xml references so they resolve.
+    zip.file(`${root}/util/dtd/ich-ectd-3-2.dtd`, ICH_ECTD_3_2_DTD);
+    zip.file(`${root}/util/style/ectd-2-0.xsl`, ECTD_2_0_XSL);
+  }
+  zip.file(`${root}/util/readme-util.txt`, UTIL_README);
+
+  const m1Leaves = backboneLeaves.filter((l) => l.module === 1);
+  const regionals = regionalPayloads(program, m1Leaves);
+  for (const r of regionals) {
+    zip.file(`${root}/${r.xmlPath}`, r.xml);
+    if (r.dtd && r.dtdPath) {
+      zip.file(`${root}/${r.dtdPath}`, r.dtd);
+    }
+  }
+
+  // Verify every path referenced by the backbone resolves inside the package.
+  const zipPaths = new Set(Object.keys(zip.files));
+  const referenced = backboneLeaves.map((l) => `${root}/${l.file}`);
+  if (program.ectdVersion !== "4.0") {
+    referenced.push(
+      `${root}/util/dtd/ich-ectd-3-2.dtd`,
+      `${root}/util/style/ectd-2-0.xsl`
+    );
+  }
+  for (const r of regionals) {
+    if (r.dtdPath) referenced.push(`${root}/${r.dtdPath}`);
+  }
+  const unresolved = referenced.filter((p) => !zipPaths.has(p));
 
   // Manifest
   const manifest = {
@@ -450,14 +550,20 @@ export async function buildEctdZip(programId: string): Promise<{
       ok: edges.filter((e) => e.status === "ok").length,
       broken: edges.filter((e) => e.status === "broken").length,
     },
+    referencesResolved: unresolved.length === 0,
+    unresolvedReferences: unresolved.map((p) => p.slice(root.length + 1)),
     notes: [
       "Demo package - not agency-certified.",
-      "PDF leaves use US Letter + standard fonts.",
+      `PDF leaves use ${pageGeometryForProgram(program).name} + standard fonts.`,
       "Inter-leaf hrefs listed in util/hyperlinks.json; PDF cross-ref pages list relative paths.",
       "Replace stub/empty leaves before real gateway submit.",
     ],
   };
   zip.file(`${root}/util/manifest.json`, JSON.stringify(manifest, null, 2));
+  zip.file(
+    `${root}/util/ai-disclosure.json`,
+    JSON.stringify(buildAiDisclosure(program), null, 2)
+  );
   zip.file(
     `${root}/util/readme.txt`,
     `Aether eCTD package (demo)
@@ -486,7 +592,7 @@ Gateway submission requires full agency validation - this ZIP is a structural pr
       `${program.code}/`,
       `  seq${program.sequence}/`,
       `    ${backboneFile}`,
-      `    us/us-regional.xml`,
+      ...regionals.map((r) => `    ${r.xmlPath}`),
       `    util/dossier-toc.pdf`,
       `    util/hyperlinks.json`,
       `    util/manifest.json`,
@@ -540,12 +646,13 @@ async function makeStubLeafPdf(
   reason: "empty" | "export-error"
 ): Promise<Buffer> {
   const pdf = await PDFLibDocument.create();
-  const page = pdf.addPage([612, 792]);
+  const geom = pageGeometryForProgram(program);
+  const page = pdf.addPage([geom.width, geom.height]);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   page.drawText(`${section}  ${title}`, {
     x: 72,
-    y: 720,
+    y: geom.height - 72,
     size: 14,
     font: bold,
     color: rgb(0.07, 0.13, 0.23),
@@ -556,11 +663,11 @@ async function makeStubLeafPdf(
       : "STUB LEAF - export error; regenerate from Drafting workspace.",
     {
       x: 72,
-      y: 690,
+      y: geom.height - 102,
       size: 10,
       font,
       color: rgb(0.71, 0.3, 0.24),
-      maxWidth: 468,
+      maxWidth: geom.width - 144,
     }
   );
   page.drawText(
@@ -580,8 +687,9 @@ async function appendCrossRefPage(
   const pdf = await PDFLibDocument.load(pdfBytes);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const page = pdf.addPage([612, 792]);
-  let y = 720;
+  const geom = pageGeometryForProgram(program);
+  const page = pdf.addPage([geom.width, geom.height]);
+  let y = geom.height - 72;
   page.drawText("Cross-references (inter-leaf package links)", {
     x: 72,
     y,
@@ -592,7 +700,7 @@ async function appendCrossRefPage(
   y -= 20;
   page.drawText(
     "Relative paths for eCTD folder layout. Reviewers navigate via these after package extract.",
-    { x: 72, y, size: 8, font, color: rgb(0.36, 0.42, 0.52), maxWidth: 468 }
+    { x: 72, y, size: 8, font, color: rgb(0.36, 0.42, 0.52), maxWidth: geom.width - 144 }
   );
   y -= 24;
 

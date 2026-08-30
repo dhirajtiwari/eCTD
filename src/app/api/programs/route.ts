@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { listPrograms, portfolioSummary } from "@/lib/services/programs";
 import { createDossier, SUBMISSION_TYPES } from "@/lib/services/dossier";
 import type { Region } from "@/lib/types";
+import { gateApi } from "@/lib/rbac-api";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
+  const denied = gateApi(request, "/api/programs", "POST", body);
+  if (denied) return denied;
   if (!body.code || !body.name || !body.dueDate) {
     return NextResponse.json(
       { error: "code, name, and dueDate are required" },

@@ -18,7 +18,7 @@ export function CitationMap({
 }) {
   if (!citations.length) {
     return (
-      <div className={cn("rounded-lg border border-dashed border-line p-3 text-[11px] text-slate", className)}>
+      <div className={cn("rounded-lg border border-dashed border-line p-3 text-meta text-slate", className)}>
         No citations yet. Generate a draft to build the provenance map.
       </div>
     );
@@ -26,7 +26,7 @@ export function CitationMap({
 
   return (
     <div className={cn("space-y-1.5", className)}>
-      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+      <div className="mb-2 flex items-center gap-1.5 text-meta font-semibold text-ink">
         <Map className="h-3.5 w-3.5 text-accent" />
         Citation map · {citations.length}
       </div>
@@ -46,12 +46,12 @@ export function CitationMap({
             )}
           >
             <div className="flex items-center gap-1.5">
-              <span className="font-mono text-[10px] text-slate">#{i + 1}</span>
-              <span className="font-mono text-[10px] font-semibold text-accent">
+              <span className="font-mono text-meta text-slate">#{i + 1}</span>
+              <span className="font-mono text-meta font-semibold text-accent">
                 {p.sourceId}
               </span>
               {p.page != null && (
-                <span className="rounded bg-surface-2 px-1 font-mono text-[10px] text-slate">
+                <span className="rounded bg-surface-2 px-1 font-mono text-meta text-slate">
                   p.{p.page}
                 </span>
               )}
@@ -59,16 +59,16 @@ export function CitationMap({
               {c.resolved ? (
                 <CheckCircle2 className="ml-auto h-3 w-3 text-verified" />
               ) : (
-                <span className="ml-auto text-[9px] text-pending">weak match</span>
+                <span className="ml-auto text-meta text-pending">weak match</span>
               )}
             </div>
-            <div className="mt-1.5 flex items-start gap-1 text-[10px] text-slate">
+            <div className="mt-1.5 flex items-start gap-1 text-meta text-slate">
               <span className="line-clamp-2 flex-1 text-ink/80">
                 {c.draftSnippet}
               </span>
               <ArrowRight className="mt-0.5 h-3 w-3 shrink-0 text-slate-soft" />
             </div>
-            <div className="mt-1 flex items-start gap-1 rounded bg-verified-soft/40 px-1.5 py-1 text-[10px] text-verified">
+            <div className="mt-1 flex items-start gap-1 rounded bg-verified-soft/40 px-1.5 py-1 text-meta text-verified">
               <Highlighter className="mt-0.5 h-3 w-3 shrink-0" />
               <span className="line-clamp-2 font-mono">
                 {p.snippet?.slice(0, 140) || "Open to locate in source"}

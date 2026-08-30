@@ -184,6 +184,59 @@ export interface GuidelineChange {
   affectedPrograms: string[];
   impact: "high" | "medium" | "low";
   summary: string;
+  pinId?: string;
+}
+
+/** Controlled pin of an official FDA/ICH document this product is allowed to run against. */
+export type RegulatoryPinStatus = "effective" | "superseded" | "draft" | "watch";
+export type RegulatoryPinDrift =
+  | "current"
+  | "newer-published"
+  | "unreachable"
+  | "unchecked";
+export type RegulatoryPinKind =
+  | "guidance"
+  | "technical-spec"
+  | "schema"
+  | "cv"
+  | "ich-guideline";
+
+export interface RegulatoryPin {
+  id: string;
+  title: string;
+  authority: Region | "ICH" | "Internal";
+  kind: RegulatoryPinKind;
+  officialVersion: string;
+  issueDate: string;
+  supportBegins?: string;
+  mandatoryFrom?: string;
+  sourceUrl: string;
+  watchUrl: string;
+  /** Phrase on the watch page used to locate the version cell. */
+  watchTitleNeedle: string;
+  checksumSha256?: string;
+  localFile?: string;
+  guidanceSourceId?: string;
+  status: RegulatoryPinStatus;
+  internalApprovedVersion: string;
+  internalApprovedAt?: string;
+  internalApprovedBy?: string;
+  ctdSections: string[];
+  feeds: ("generate" | "validate" | "package" | "pdf-check")[];
+  lastCheckedAt?: string;
+  lastRemoteVersion?: string;
+  drift?: RegulatoryPinDrift;
+}
+
+/** Immutable copy attached to a Generate event or assembled package. */
+export interface RegulatoryPinSnapshot {
+  pinId: string;
+  title: string;
+  officialVersion: string;
+  issueDate: string;
+  internalApprovedAt?: string;
+  internalApprovedBy?: string;
+  checksumSha256?: string;
 }
 
 export interface DraftBlock {
@@ -265,6 +318,8 @@ export interface EctdPackage {
   /** Wired inter-leaf edges with relative package hrefs */
   hyperlinkIndex?: HyperlinkEdge[];
   dossierTocPath?: string;
+  /** Official document pins in force when this sequence was assembled. */
+  regulatoryPinsUsed?: RegulatoryPinSnapshot[];
   manifest: {
     fileCount: number;
     errorCount: number;
@@ -311,6 +366,15 @@ export interface SourceDocument {
   fullText?: string;
   /** Page-segmented content for page navigation + overlay */
   pagesContent?: SourcePage[];
+  /**
+   * Owning dossier. Product evidence must not leak across programs.
+   * Omit for shared company SOPs / generic templates / HA guidance.
+   */
+  programId?: string;
+  /** CTD sections this source may constrain or evidence. */
+  ctdSections?: string[];
+  /** Issuing body when this is Corpus B (guidance). */
+  authority?: Region | "ICH" | "Internal";
 }
 
 export interface AgentActivity {
@@ -332,6 +396,23 @@ export interface Commitment {
   linkedRequirement?: string;
 }
 
+/** GAP-10 — Health-authority correspondence as a first-class object (IR/CRL/advice). */
+export interface Correspondence {
+  id: string;
+  programId: string;
+  authority: "FDA" | "EMA" | "PMDA" | "HC" | "MHRA" | "TGA" | "Swissmedic";
+  type: "Information Request" | "Complete Response Letter" | "Advice Letter" | "Meeting Minutes";
+  reference: string;
+  subject: string;
+  receivedAt: string;
+  responseDueAt?: string;
+  status: "received" | "in-progress" | "responded" | "closed";
+  /** Section(s) the correspondence touches. */
+  linkedSections?: string[];
+  /** Commitment created from / linked to this correspondence (M2-34). */
+  linkedCommitmentId?: string;
+}
+
 /** GAP-05 / FDA AI credibility — structured generation event */
 export interface GenerationEvent {
   id: string;
@@ -351,8 +432,16 @@ export interface GenerationEvent {
   criticFindings: number;
   humanGateRequired: true;
   rawOutputSummary: string;
+  /** Word count of the generated draft (GAP-28 baseline). */
+  generatedWordCount?: number;
+  /** Percent change from last generate after a human save (GAP-28). */
+  humanEditDeltaPct?: number;
   /** M1-17 — SOP versions effective at generate time */
   sopVersionsUsed?: SopVersionPin[];
+  /** Official document pins in force when this draft was produced. */
+  regulatoryPinsUsed?: RegulatoryPinSnapshot[];
+  /** FDA-AI-1 — COU credibility state captured at generate time (AI-06). */
+  credibilitySnapshot?: CredibilitySnapshot;
 }
 
 /** GAP-27 — Context of Use registry entry */
@@ -368,6 +457,40 @@ export interface CouRegistryEntry {
   regressionSuiteId: string;
   allowedDomains: string[];
   humanApprovalRequired: true;
+  /**
+   * FDA-AI-1 (Docket FDA-2024-D-4689) risk-based credibility fields.
+   * `riskClass` above is derived from influence × consequence via deriveModelRisk().
+   */
+  questionOfInterest?: string;
+  modelInfluence?: RiskLevel;
+  decisionConsequence?: RiskLevel;
+  credibilityPlan?: CredibilityStep[];
+  /** Step 7 — ongoing monitoring / maintenance for adequacy over the lifecycle. */
+  lifecycleMonitoring?: string;
+  /** EMA-AI-1 — human oversight description for this context of use. */
+  humanOversight?: string;
+}
+
+export type RiskLevel = "High" | "Medium" | "Low";
+
+/** FDA-AI-1 — one of the 7 credibility-assessment steps for a Context of Use. */
+export interface CredibilityStep {
+  step: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  name: string;
+  status: "complete" | "in-progress" | "not-started";
+  note?: string;
+  evidenceRef?: string;
+}
+
+/** FDA-AI-1 — COU credibility state snapshotted onto a generation event. */
+export interface CredibilitySnapshot {
+  couId: string;
+  modelInfluence: RiskLevel;
+  decisionConsequence: RiskLevel;
+  derivedRisk: RiskLevel;
+  stepsComplete: number;
+  totalSteps: number;
+  adequacyDetermined: boolean;
 }
 
 export interface LeafKeywordAssignment {

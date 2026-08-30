@@ -12,10 +12,10 @@ import { sectionModule } from "@/lib/section-meta";
 
 export const ICH_CV_PACKAGE = {
   name: "ICH-eCTD-v4.0-CV",
-  version: "1.0",
-  effectiveDate: "2025-02-21",
+  version: "1.0.3",
+  effectiveDate: "2026-06-01",
   notes:
-    "Aligned to ICH eCTD v4.0 Controlled Vocabulary Package v1.0 (FDA date-support began 2025-02-21). Demo keyword subset only.",
+    "Aligned to ICH eCTD v4.0 Controlled Vocabulary Package v1.0.3 (endorsed June 2026; FDA date-support for CV began 2025-02-21). Demo keyword subset only.",
   keywords: [
     "admin",
     "quality",

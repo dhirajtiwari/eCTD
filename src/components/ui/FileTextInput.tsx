@@ -46,7 +46,7 @@ export function FileTextInput({
         Choose file
       </Button>
       {label && (
-        <span className="truncate font-mono text-[10px] text-slate">{label}</span>
+        <span className="truncate font-mono text-meta text-slate">{label}</span>
       )}
     </div>
   );

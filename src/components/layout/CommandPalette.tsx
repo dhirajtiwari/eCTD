@@ -12,8 +12,17 @@ import {
   Package,
   GitBranch,
   Scale,
+  Moon,
+  Sun,
+  Monitor,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCurrentUser } from "@/lib/user-context";
+import { useActiveProgram } from "@/lib/program-context";
+import { pathAllowed } from "@/lib/rbac";
+import { useTheme } from "@/lib/theme";
+import type { Appearance } from "@/lib/theme-boot";
 
 const commands = [
   {
@@ -25,29 +34,29 @@ const commands = [
   },
   {
     id: "draft",
-    label: "4. Draft 3.2.P.8",
-    href: "/drafting/3.2.P.8?programId=prg-nx-401",
+    label: "Open next draft",
+    href: "/drafting/$section?programId=$program",
     icon: FileText,
     group: "Navigate",
   },
   {
     id: "draft25",
     label: "Drafting · 2.5 Clinical Overview",
-    href: "/drafting/2.5?programId=prg-nx-401",
+    href: "/drafting/2.5?programId=$program",
     icon: FileText,
     group: "Navigate",
   },
   {
     id: "review",
-    label: "5. Review & sign",
+    label: "Review & sign",
     href: "/review",
     icon: ClipboardList,
     group: "Navigate",
   },
   {
     id: "val",
-    label: "6. Validate & ZIP · NX-401",
-    href: "/validation/prg-nx-401",
+    label: "Validate & ZIP",
+    href: "/validation/$program",
     icon: Package,
     group: "Navigate",
   },
@@ -59,9 +68,16 @@ const commands = [
     group: "Navigate",
   },
   {
+    id: "ask",
+    label: "Ask a requirement",
+    href: "/requirements",
+    icon: Sparkles,
+    group: "Actions",
+  },
+  {
     id: "toc",
-    label: "3. Plan & sources · NX-401",
-    href: "/programs/prg-nx-401",
+    label: "Plan & sources",
+    href: "/programs/$program",
     icon: BookOpen,
     group: "Navigate",
   },
@@ -95,14 +111,14 @@ const commands = [
   },
   {
     id: "sop",
-    label: "1. Company SOPs",
+    label: "Company SOPs",
     href: "/sops",
     icon: FileText,
     group: "Navigate",
   },
   {
     id: "newd",
-    label: "2. Start a dossier",
+    label: "Start a dossier",
     href: "/programs/new",
     icon: BookOpen,
     group: "Actions",
@@ -117,25 +133,34 @@ const commands = [
   {
     id: "a1",
     label: "Run CMC agent on 3.2.P.8",
-    href: "/drafting/3.2.P.8?programId=prg-nx-401",
+    href: "/drafting/3.2.P.8?programId=$program",
     icon: FileText,
     group: "Actions",
   },
   {
     id: "a2",
     label: "Assemble sequence package",
-    href: "/validation/prg-nx-401",
+    href: "/validation/$program",
     icon: Package,
     group: "Actions",
   },
   {
     id: "life",
     label: "Lifecycle preview · NX-401",
-    href: "/lifecycle/prg-nx-401",
+    href: "/lifecycle/$program",
     icon: Package,
     group: "Navigate",
   },
 ];
+
+type PaletteItem = {
+  id: string;
+  label: string;
+  href?: string;
+  icon: typeof LayoutDashboard;
+  group: string;
+  run?: () => void;
+};
 
 export function CommandPalette({
   open,
@@ -147,16 +172,53 @@ export function CommandPalette({
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const router = useRouter();
+  const { user } = useCurrentUser();
+  const { programId, draftSection } = useActiveProgram();
+  const { setAppearance } = useTheme();
 
   const filtered = useMemo(() => {
+    const appearanceCmds: PaletteItem[] = [
+      {
+        id: "theme-light",
+        label: "Appearance: Light",
+        icon: Sun,
+        group: "Appearance",
+        run: () => setAppearance("light" as Appearance),
+      },
+      {
+        id: "theme-dark",
+        label: "Appearance: Dark",
+        icon: Moon,
+        group: "Appearance",
+        run: () => setAppearance("dark" as Appearance),
+      },
+      {
+        id: "theme-system",
+        label: "Appearance: System",
+        icon: Monitor,
+        group: "Appearance",
+        run: () => setAppearance("system" as Appearance),
+      },
+    ];
+    const resolved: PaletteItem[] = [
+      ...commands
+        .map((c) => ({
+          ...c,
+          href: c.href
+            .replaceAll("$program", programId)
+            .replaceAll("$section", encodeURIComponent(draftSection)),
+        }))
+        .filter((c) => pathAllowed(user.roleId, c.href)),
+      ...appearanceCmds,
+    ];
     const query = q.trim().toLowerCase();
-    if (!query) return commands;
-    return commands.filter(
+    if (!query) return resolved;
+    return resolved.filter(
       (c) =>
         c.label.toLowerCase().includes(query) ||
         c.group.toLowerCase().includes(query)
     );
-  }, [q]);
+  }, [q, user.roleId, programId, draftSection, setAppearance]);
 
   useEffect(() => {
     if (!open) {
@@ -188,7 +250,9 @@ export function CommandPalette({
       }
       if (e.key === "Enter" && filtered[active]) {
         e.preventDefault();
-        router.push(filtered[active].href);
+        const item = filtered[active];
+        if (item.run) item.run();
+        else if (item.href) router.push(item.href);
         onClose();
       }
     };
@@ -209,7 +273,7 @@ export function CommandPalette({
       aria-label="Command palette"
     >
       <div
-        className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-chrome/40 backdrop-blur-[2px]"
         onClick={onClose}
       />
       <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-lg)] animate-slide-in">
@@ -223,14 +287,14 @@ export function CommandPalette({
             className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-slate-soft"
             aria-label="Search commands"
           />
-          <kbd className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-slate">
+          <kbd className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-meta text-slate">
             esc
           </kbd>
         </div>
         <div className="max-h-80 overflow-y-auto p-2">
           {groups.map((g) => (
             <div key={g} className="mb-2">
-              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-soft">
+              <div className="px-2 py-1 text-meta font-semibold uppercase tracking-wider text-slate-soft">
                 {g}
               </div>
               {filtered
@@ -243,12 +307,13 @@ export function CommandPalette({
                       key={c.id}
                       type="button"
                       onClick={() => {
-                        router.push(c.href);
+                        if (c.run) c.run();
+                        else if (c.href) router.push(c.href);
                         onClose();
                       }}
                       onMouseEnter={() => setActive(idx)}
                       className={cn(
-                        "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm",
+                        "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-body",
                         active === idx
                           ? "bg-accent-soft text-ink"
                           : "hover:bg-accent-soft/50"

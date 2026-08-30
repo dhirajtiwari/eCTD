@@ -47,9 +47,11 @@ export function CardHeader({
   return (
     <div className={cn("mb-3 flex items-start justify-between gap-3", className)}>
       <div>
-        <h3 className="font-display text-sm font-semibold text-ink">{title}</h3>
+        <h3 className="font-display text-lg font-semibold tracking-tight text-ink">
+          {title}
+        </h3>
         {subtitle && (
-          <p className="mt-0.5 text-xs text-slate">{subtitle}</p>
+          <p className="mt-0.5 text-meta text-slate">{subtitle}</p>
         )}
       </div>
       {action}

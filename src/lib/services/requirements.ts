@@ -1,23 +1,47 @@
 import { store } from "@/lib/store/memory-store";
-import type { RequirementUnit } from "@/lib/types";
+import type { Region, RequirementUnit } from "@/lib/types";
 import { recordAudit } from "./audit";
 import { fetchAndAlignSops } from "./sops";
+
+/** Requirement mapped to 3.2.P matches 3.2.P.8; "1" matches 1.2 / 1.14.1. */
+export function sectionApplies(reqSection: string, sectionId: string): boolean {
+  if (reqSection === "All" || reqSection === sectionId) return true;
+  if (!sectionId.startsWith(reqSection)) return false;
+  const next = sectionId[reqSection.length];
+  return next === undefined || next === ".";
+}
 
 export function listRequirements(opts?: {
   ctdSection?: string;
   status?: RequirementUnit["status"];
+  regions?: Region[];
+  submissionType?: string;
 }): RequirementUnit[] {
   let rows = store.requirements;
   if (opts?.ctdSection) {
-    rows = rows.filter(
-      (r) =>
-        r.ctdSection === opts.ctdSection ||
-        r.ctdSection === "All" ||
-        opts.ctdSection!.startsWith(r.ctdSection)
-    );
+    rows = rows.filter((r) => sectionApplies(r.ctdSection, opts.ctdSection!));
   }
   if (opts?.status) {
     rows = rows.filter((r) => r.status === opts.status);
+  }
+  if (opts?.regions?.length) {
+    const allow = new Set<RequirementUnit["authority"]>([
+      "ICH",
+      "Internal",
+      ...opts.regions,
+    ]);
+    rows = rows.filter((r) => allow.has(r.authority));
+  }
+  if (opts?.submissionType) {
+    const t = opts.submissionType.toLowerCase();
+    rows = rows.filter((r) =>
+      r.submissionTypes.some(
+        (s) =>
+          s === "All" ||
+          t.includes(s.toLowerCase()) ||
+          s.toLowerCase().includes(t.split(/\s+/)[0] ?? t)
+      )
+    );
   }
   return rows;
 }
@@ -25,7 +49,11 @@ export function listRequirements(opts?: {
 export function getSubmissionChecklist(programId: string) {
   const program = store.programs.find((p) => p.id === programId);
   if (!program) return null;
-  const reqs = store.requirements.filter((r) => r.status === "published");
+  const reqs = listRequirements({
+    status: "published",
+    regions: program.regions,
+    submissionType: program.submissionType,
+  });
   // Simplified gap resolution against mock TOC readiness
   const gaps = store.tocLeaves
     .filter((l) => l.readiness === "gap" || l.readiness === "partial")
@@ -34,7 +62,7 @@ export function getSubmissionChecklist(programId: string) {
       title: l.title,
       readiness: l.readiness,
       relatedRequirements: reqs
-        .filter((r) => r.ctdSection === l.section || l.section.startsWith(r.ctdSection))
+        .filter((r) => sectionApplies(r.ctdSection, l.section))
         .map((r) => r.id),
     }));
   return {
@@ -61,9 +89,9 @@ export async function queryKnowledgeBase(question: string): Promise<{
 }> {
   const q = question.toLowerCase();
   const hits = store.requirements.filter((r) => {
-    const blob = `${r.text} ${r.ctdSection} ${r.source}`.toLowerCase();
+    const blob = `${r.text} ${r.ctdSection} ${r.source} ${r.authority}`.toLowerCase();
     const terms = q.split(/\s+/).filter((t) => t.length > 3);
-    return terms.some((t) => blob.includes(t)) || blob.includes("stability");
+    return terms.some((t) => blob.includes(t));
   });
 
   if (hits.length === 0) {
@@ -172,24 +200,29 @@ export function listGuidelineChanges() {
   return store.guidelineChanges;
 }
 
-/** Demo crawl job — official catalog fetch + SOP alignment (M1-02 / M1-05) */
-export function runGuidelineCrawl(actor: string) {
+/** Official listing-page watch + SOP alignment. No LLM. */
+export async function runGuidelineCrawl(actor: string) {
   const result = fetchAndAlignSops(actor);
+  const { watchOfficialPins } = await import("./regulatory-pins");
+  const watch = await watchOfficialPins(actor);
   recordAudit({
     actor,
     actorType: "system",
     action: "INGEST",
     entity: "Guideline",
     entityId: `crawl-${Date.now()}`,
-    detail: `Scheduled crawl: official HA catalog + SOP alignment · ${result.newChanges} new publication(s) · ${result.findings.length} SOP finding(s)`,
+    detail: `Crawl: HA catalog + pin watch + SOP alignment · ${result.newChanges + watch.newChanges} new · ${watch.drifted} pin drift(s) · ${result.findings.length} SOP finding(s)`,
     modelVersion: "crawler@2026.08",
   });
   store.persist();
   return {
     ok: true,
-    checked: result.checked,
-    newChanges: result.newChanges,
+    checked: [...result.checked, `pins:${watch.checked}`],
+    newChanges: result.newChanges + watch.newChanges,
     sopFindings: result.findings.length,
+    pinDrift: watch.drifted,
+    pinUnreachable: watch.unreachable,
+    pins: store.regulatoryPins,
     changes: store.guidelineChanges,
   };
 }

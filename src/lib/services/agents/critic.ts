@@ -2,8 +2,9 @@
  * ARC-04 / CC-06 Independent verification agent
  */
 import type { DraftBlock, Confidence } from "@/lib/types";
-import type { RetrievalHit } from "./retrieval";
+import { productEvidenceText, type RetrievalHit } from "./retrieval";
 import { store } from "@/lib/store/memory-store";
+import { lintNumericClaims } from "../numeric-lint";
 
 export interface CriticFinding {
   blockId: string;
@@ -24,6 +25,18 @@ export function runCriticPass(
 ): CriticReport {
   const findings: CriticFinding[] = [];
   const sourceIds = new Set(retrieval.map((r) => r.source.id));
+  const corpus = productEvidenceText(retrieval);
+  const numeric = lintNumericClaims(
+    blocks.filter((b) => b.type === "narrative"),
+    corpus
+  );
+  for (const n of numeric.findings) {
+    findings.push({
+      blockId: n.blockId,
+      severity: "fail",
+      message: n.message,
+    });
+  }
 
   for (const block of blocks) {
     if (block.type === "heading") continue;
@@ -62,19 +75,35 @@ export function runCriticPass(
       const grounded = prov.every(
         (p) => sourceIds.has(p.sourceId) || storeHasSource(p.sourceId)
       );
-      if (
-        /24\s*month/i.test(block.content) &&
-        !/not fully supported|proposed|pending|would require|do not assert/i.test(
+      const hedged =
+        /not fully supported|proposed|pending|would require|do not assert|no assignment|not assigned/i.test(
           block.content
-        )
-      ) {
-        findings.push({
-          blockId: block.id,
-          severity: "fail",
-          message:
-            "Numeric shelf-life claim not supported by 18-mo data room snapshot",
-        });
-        continue;
+        );
+      const shelfClaim = /(?:shelf[-\s]?life[^\n.]{0,40}?|supports? (?:a )?)(\d+)\s*-?\s*month/i.exec(
+        block.content
+      );
+      if (shelfClaim && !hedged) {
+        const months = Number(shelfClaim[1]);
+        const dataMentions = [
+          ...corpus.matchAll(
+            /(?:through|at the|after)\s+(\d+)\s*-?\s*month/gi
+          ),
+        ].map((m) => Number(m[1]));
+        const maxData = dataMentions.length ? Math.max(...dataMentions) : 0;
+        const sourcesReject =
+          new RegExp(
+            `${months}\\s*-?\\s*month[^.]{0,80}(would require|not support|pending)`,
+            "i"
+          ).test(corpus) ||
+          (maxData > 0 && months > maxData);
+        if (sourcesReject || (/24\s*month/i.test(block.content) && maxData && maxData < 24)) {
+          findings.push({
+            blockId: block.id,
+            severity: "fail",
+            message: `Numeric shelf-life claim (${months} months) is not supported by the data-room snapshot`,
+          });
+          continue;
+        }
       }
       findings.push({
         blockId: block.id,

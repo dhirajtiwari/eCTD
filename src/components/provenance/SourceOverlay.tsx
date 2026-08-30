@@ -69,7 +69,7 @@ export function SourceOverlay({
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-8">
       <div
-        className="absolute inset-0 bg-ink/55 backdrop-blur-[3px]"
+        className="absolute inset-0 bg-chrome/55 backdrop-blur-[3px]"
         onClick={onClose}
       />
       <div
@@ -83,11 +83,11 @@ export function SourceOverlay({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <FileText className="h-4 w-4 text-accent" />
-              <span className="font-mono text-xs font-semibold text-accent">
+              <span className="font-mono text-meta font-semibold text-ink">
                 {source.id}
               </span>
               {provenance.page != null && (
-                <span className="rounded bg-ink px-1.5 py-0.5 font-mono text-[10px] text-white">
+                <span className="rounded bg-chrome px-1.5 py-0.5 font-mono text-meta text-white">
                   p.{provenance.page}
                   {provenance.pageEnd && provenance.pageEnd !== provenance.page
                     ? `–${provenance.pageEnd}`
@@ -95,13 +95,13 @@ export function SourceOverlay({
                 </span>
               )}
               {provenance.paragraph && (
-                <span className="font-mono text-[10px] text-slate">
+                <span className="font-mono text-meta text-slate">
                   {provenance.paragraph}
                 </span>
               )}
               <ConfidenceBadge confidence={provenance.confidence} />
               {provenance.matchScore != null && (
-                <span className="font-mono text-[10px] text-slate">
+                <span className="font-mono text-meta text-slate">
                   match {(provenance.matchScore * 100).toFixed(0)}%
                 </span>
               )}
@@ -109,7 +109,7 @@ export function SourceOverlay({
             <h2 className="mt-1 truncate font-display text-sm font-semibold text-ink">
               {source.title}
             </h2>
-            <p className="mt-0.5 text-[11px] text-slate">
+            <p className="mt-0.5 text-meta text-slate">
               {source.type} · v{source.version} · {source.system} · effective{" "}
               {source.effectiveDate}
             </p>
@@ -122,26 +122,26 @@ export function SourceOverlay({
         {/* Claim mapping */}
         <div className="grid gap-2 border-b border-line bg-verified-soft/20 px-4 py-3 sm:grid-cols-2">
           <div>
-            <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-verified">
+            <div className="mb-1 flex items-center gap-1 text-meta font-semibold uppercase tracking-wider text-verified">
               <Highlighter className="h-3 w-3" />
               Source snippet
             </div>
-            <p className="rounded-lg border border-verified/25 bg-surface p-2 font-mono text-[11px] leading-relaxed text-ink">
+            <p className="rounded-lg border border-verified/25 bg-surface p-2 font-mono text-meta leading-relaxed text-ink">
               “{highlight.snippet || provenance.snippet || "—"}”
             </p>
           </div>
           <div>
-            <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-accent">
+            <div className="mb-1 flex items-center gap-1 text-meta font-semibold uppercase tracking-wider text-accent">
               <Link2 className="h-3 w-3" />
               Draft claim supported
             </div>
-            <p className="rounded-lg border border-accent/20 bg-surface p-2 text-[11px] leading-relaxed text-ink">
+            <p className="rounded-lg border border-accent/20 bg-surface p-2 text-meta leading-relaxed text-ink">
               {highlight.draftClaim || provenance.claimText || "—"}
             </p>
             {highlight.blockId && onJumpToBlock && (
               <button
                 type="button"
-                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
+                className="mt-1.5 inline-flex items-center gap-1 text-meta font-medium text-accent hover:underline"
                 onClick={() => onJumpToBlock(highlight.blockId!)}
               >
                 <ExternalLink className="h-3 w-3" />
@@ -165,9 +165,9 @@ export function SourceOverlay({
                   type="button"
                   onClick={() => setPage(p.page)}
                   className={cn(
-                    "shrink-0 rounded-md px-2.5 py-1 font-mono text-[11px] transition-colors",
+                    "shrink-0 rounded-md px-2.5 py-1 font-mono text-meta transition-colors",
                     active
-                      ? "bg-ink text-white"
+                      ? "bg-chrome text-white"
                       : hasHit
                         ? "bg-verified-soft text-verified border border-verified/30"
                         : "bg-surface-2 text-slate hover:text-ink"
@@ -184,7 +184,7 @@ export function SourceOverlay({
         {/* Document body with highlight */}
         <div className="min-h-0 flex-1 overflow-y-auto bg-paper p-4">
           <div className="mx-auto max-w-2xl rounded-xl border border-line bg-surface p-5 shadow-sm">
-            <div className="mb-3 flex items-center justify-between text-[10px] uppercase tracking-wider text-slate">
+            <div className="mb-3 flex items-center justify-between text-meta uppercase tracking-wider text-slate">
               <span>Page {pageObj?.page ?? "—"}</span>
               <span className="font-mono normal-case">
                 chars {highlight.charStart}–{highlight.charEnd}
@@ -206,7 +206,7 @@ export function SourceOverlay({
                 <>
                   {pageObj?.text}
                   {!split?.hasHighlight && (
-                    <span className="mt-4 block rounded border border-pending/30 bg-pending-soft/40 p-2 text-[11px] text-pending">
+                    <span className="mt-4 block rounded border border-pending/30 bg-pending-soft/40 p-2 text-meta text-pending">
                       Highlight is on another page — use the page tabs marked ●
                     </span>
                   )}
@@ -216,13 +216,18 @@ export function SourceOverlay({
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-line px-4 py-2.5 text-[11px] text-slate">
+        <div className="flex items-center justify-between border-t border-line px-4 py-2.5 text-meta text-slate">
           <span>
             CTD {provenance.ctdSection}
             {provenance.datasetId ? ` · ${provenance.datasetId}` : ""}
           </span>
-          <Button size="sm" variant="secondary" onClick={onClose}>
-            Close
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={onClose}
+            aria-label="Close source overlay (Esc)"
+          >
+            Close (Esc)
           </Button>
         </div>
       </div>

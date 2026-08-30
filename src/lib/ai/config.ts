@@ -31,7 +31,7 @@ export function createChatModel(opts?: {
     apiKey: getOpenAIApiKey(),
     model: opts?.model ?? getDraftModelName(),
     temperature: opts?.temperature ?? 0.2,
-    maxTokens: opts?.maxTokens ?? 3500,
+    maxTokens: opts?.maxTokens ?? 6000,
   });
 }
 

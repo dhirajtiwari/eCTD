@@ -1,5 +1,18 @@
+import { USER_STORAGE_KEY } from "./users";
+
+function authHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra);
+  try {
+    const id = localStorage.getItem(USER_STORAGE_KEY);
+    if (id) headers.set("x-user-id", id);
+  } catch {
+    /* ignore */
+  }
+  return headers;
+}
+
 export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(path, { cache: "no-store" });
+  const res = await fetch(path, { cache: "no-store", headers: authHeaders() });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error ?? `GET ${path} failed (${res.status})`);
@@ -10,7 +23,7 @@ export async function apiGet<T>(path: string): Promise<T> {
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body ?? {}),
   });
   if (!res.ok) {
@@ -23,7 +36,7 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
 export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body ?? {}),
   });
   if (!res.ok) {

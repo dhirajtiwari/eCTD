@@ -7,9 +7,16 @@ import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import type { DraftBlock, Confidence, ProvenanceRef } from "@/lib/types";
 import type { DraftDomain } from "@/lib/section-meta";
 import { sectionTitle } from "@/lib/section-meta";
-import { retrieveForSection, type RetrievalHit } from "@/lib/services/agents/retrieval";
+import {
+  formatRetrievalForPrompt,
+  productEvidenceText,
+  retrieveForSection,
+  type RetrievalHit,
+} from "@/lib/services/agents/retrieval";
 import { stabilityTable } from "@/lib/data/mock";
 import { getProgram } from "@/lib/services/programs";
+import { listRequirements } from "@/lib/services/requirements";
+import type { Region, RequirementUnit } from "@/lib/types";
 import {
   createChatModel,
   getCriticModelName,
@@ -28,6 +35,7 @@ import {
   domainSystemPrompt,
 } from "./prompts";
 import { resolveProvenance } from "@/lib/services/provenance";
+import { lintNumericClaims } from "@/lib/services/numeric-lint";
 
 export interface PipelineActivity {
   id: string;
@@ -92,18 +100,35 @@ function pushActivity(
   ];
 }
 
-function formatSources(hits: RetrievalHit[]): string {
-  return hits
-    .map((h, i) => {
-      const s = h.source;
-      return `[${i + 1}] sourceId=${s.id}
-title=${s.title}
-type=${s.type} version=${s.version} system=${s.system}
-effectiveDate=${s.effectiveDate}
-excerpt:
-${s.excerpt}`;
-    })
-    .join("\n\n---\n\n");
+function programRegions(programId: string): Region[] {
+  return getProgram(programId)?.regions ?? ["FDA"];
+}
+
+function requirementsForDraft(
+  sectionId: string,
+  programId: string
+): RequirementUnit[] {
+  const program = getProgram(programId);
+  return listRequirements({
+    ctdSection: sectionId,
+    status: "published",
+    regions: program?.regions,
+    submissionType: program?.submissionType,
+  }).slice(0, 22);
+}
+
+function formatRequirements(reqs: RequirementUnit[]): string {
+  if (!reqs.length) {
+    return "(no published requirement units mapped to this section and region)";
+  }
+  return reqs
+    .map(
+      (r) =>
+        `[${r.id}] ${r.obligation.toUpperCase()} · ${r.authority} · ${r.source} ${r.sourceParagraph}
+CTD ${r.ctdSection}${r.regionalM1 ? ` · regional M1 ${r.regionalM1}` : ""}
+${r.text}`
+    )
+    .join("\n\n");
 }
 
 function programContext(programId: string): string {
@@ -142,12 +167,13 @@ function mapProvenance(
 
   return items.map((p) => {
     const src = byId.get(p.sourceId);
+    const chunkPage = retrieval.find((h) => h.source.id === p.sourceId)?.page;
     const base: ProvenanceRef = {
       id: uid("prov"),
       ctdSection: sectionId,
       sourceDoc: src?.title ?? p.sourceId,
       sourceId: p.sourceId,
-      page: p.page ?? undefined,
+      page: p.page ?? chunkPage ?? undefined,
       paragraph: p.paragraph ?? undefined,
       datasetId: p.datasetId ?? undefined,
       confidence: p.confidence as Confidence,
@@ -175,51 +201,66 @@ function assembleBlocks(
       isAi: false,
     },
   ];
+  const abstentions = draft.abstentions.map((a) => a.reason);
 
   if (draft.executiveLead?.trim()) {
     const leadId = uid("blead");
     const firstProv = draft.paragraphs[0]?.provenance ?? [];
-    const fallbackProv = [
-      {
-        sourceId: retrieval[0]?.source.id ?? "UNKNOWN",
-        page: null as number | null,
-        paragraph: null as string | null,
-        datasetId: null as string | null,
-        quote: (retrieval[0]?.source.excerpt ?? "").slice(0, 160),
-        claimSupported: draft.executiveLead.trim().slice(0, 120),
-        confidence: "medium" as const,
-      },
-    ];
-    blocks.push({
-      id: leadId,
-      type: "narrative",
-      content: `*${draft.executiveLead.trim()}*`,
-      isAi: true,
-      confidence: "high",
-      provenance: mapProvenance(
-        sectionId,
-        retrieval,
-        firstProv.length ? firstProv : fallbackProv,
-        leadId
-      ),
-    });
+    if (firstProv.length) {
+      blocks.push({
+        id: leadId,
+        type: "narrative",
+        content: `*${draft.executiveLead.trim()}*`,
+        isAi: true,
+        confidence: "high",
+        provenance: mapProvenance(sectionId, retrieval, firstProv, leadId),
+      });
+    } else {
+      abstentions.push("Executive lead withheld — no provenance");
+      blocks.push({
+        id: uid("bf"),
+        type: "flag",
+        content: `Executive lead withheld (ungrounded): ${draft.executiveLead.trim()}`,
+        isAi: true,
+        confidence: "abstain",
+        flagged: true,
+        flagReason: "CC-01 fail-closed — no fallback provenance",
+      });
+    }
   }
 
   for (const para of draft.paragraphs) {
     const blockId = uid("bn");
-    blocks.push({
-      id: blockId,
-      type: "narrative",
-      content: para.markdown,
-      isAi: true,
-      confidence: para.confidence,
-      provenance: mapProvenance(
-        sectionId,
-        retrieval,
-        para.provenance,
-        blockId
-      ),
-    });
+    const provenance = mapProvenance(
+      sectionId,
+      retrieval,
+      para.provenance,
+      blockId
+    );
+    const weaklyMatched =
+      provenance.length > 0 &&
+      provenance.every((p) => (p.matchScore ?? 0) < 0.4);
+    if (weaklyMatched) {
+      blocks.push({
+        id: blockId,
+        type: "narrative",
+        content: para.markdown,
+        isAi: true,
+        confidence: "low",
+        flagged: true,
+        flagReason: "Quote did not match source text (CONTENT-08)",
+        provenance,
+      });
+    } else {
+      blocks.push({
+        id: blockId,
+        type: "narrative",
+        content: para.markdown,
+        isAi: true,
+        confidence: para.confidence,
+        provenance,
+      });
+    }
   }
 
   if (draft.includeProgrammaticTable) {
@@ -233,7 +274,7 @@ function assembleBlocks(
         id: uid("prov"),
         ctdSection: sectionId,
         sourceDoc: lims?.source.title ?? "Validated dataset",
-        sourceId: lims?.source.id ?? "LIMS-STAB-4421",
+        sourceId: lims?.source.id ?? retrieval[0]?.source.id ?? "UNKNOWN",
         datasetId: "STAB_LT_18M",
         confidence: "high",
         snippet:
@@ -255,7 +296,6 @@ function assembleBlocks(
     void stabilityTable;
   }
 
-  const abstentions = draft.abstentions.map((a) => a.reason);
   for (const a of draft.abstentions) {
     blocks.push({
       id: uid("bf"),
@@ -275,7 +315,8 @@ function assembleBlocks(
 
 async function planNode(state: S): Promise<Partial<S>> {
   const title = sectionTitle(state.sectionId);
-  const planNote = `LangGraph plan: retrieve allow-listed sources → ${state.domain} specialist (LLM ${getDraftModelName()}) → critic (LLM ${getCriticModelName()}) → human gate. Section ${state.sectionId} ${title}.`;
+  const regions = programRegions(state.programId);
+  const planNote = `LangGraph plan: retrieve chunked allow-listed sources → ${state.domain} specialist (LLM ${getDraftModelName()}, ${regions.join("/")}) → critic (LLM ${getCriticModelName()}) → human gate. Section ${state.sectionId} ${title}.`;
   return {
     planNote,
     modelVersion: getDraftModelName(),
@@ -306,7 +347,7 @@ async function retrieveNode(state: S): Promise<Partial<S>> {
       section: state.sectionId,
       message:
         retrieval.length > 0
-          ? `Allow-listed hits: ${retrieval.map((r) => r.source.id).join(", ")}`
+          ? `Allow-listed chunks: ${retrieval.length} from ${[...new Set(retrieval.map((r) => r.source.id))].join(", ")}`
           : "No sources — will abstain",
     }),
   };
@@ -342,15 +383,17 @@ async function draftNode(state: S): Promise<Partial<S>> {
   const model = createChatModel({
     model: getDraftModelName(),
     temperature: 0.25,
-    maxTokens: 4000,
+    maxTokens: 6000,
   });
   const structured = model.withStructuredOutput(SpecialistDraftSchema, {
     name: "ectd_specialist_draft",
   });
 
-  const sourcesBlock = formatSources(state.retrieval);
+  const regions = programRegions(state.programId);
+  const reqs = requirementsForDraft(state.sectionId, state.programId);
+  const sourcesBlock = formatRetrievalForPrompt(state.retrieval);
   const llmDraft = await structured.invoke([
-    new SystemMessage(domainSystemPrompt(state.domain)),
+    new SystemMessage(domainSystemPrompt(state.domain, regions)),
     new HumanMessage(
       buildDraftUserPrompt({
         sectionId: state.sectionId,
@@ -359,6 +402,8 @@ async function draftNode(state: S): Promise<Partial<S>> {
         instruction: state.instruction,
         sourcesBlock,
         programContext: programContext(state.programId),
+        requirementsBlock: formatRequirements(reqs),
+        regions,
       })
     ),
   ]);
@@ -437,14 +482,17 @@ async function verifyNode(state: S): Promise<Partial<S>> {
     })
     .join("\n\n");
 
+  const regions = programRegions(state.programId);
+  const reqs = requirementsForDraft(state.sectionId, state.programId);
   const critic = await structured.invoke([
-    new SystemMessage(buildCriticSystemPrompt()),
+    new SystemMessage(buildCriticSystemPrompt(regions)),
     new HumanMessage(
       buildCriticUserPrompt({
         sectionId: state.sectionId,
         draftMarkdown,
-        sourcesBlock: formatSources(state.retrieval),
+        sourcesBlock: formatRetrievalForPrompt(state.retrieval),
         abstentions: state.abstentions,
+        requirementsBlock: formatRequirements(reqs),
       })
     ),
   ]);
@@ -462,6 +510,34 @@ async function verifyNode(state: S): Promise<Partial<S>> {
         confidence: "abstain" as const,
         flagged: true,
         flagReason: "CC-06 independent verification",
+      })),
+    ];
+  }
+
+  const numeric = lintNumericClaims(
+    blocks.filter((b) => b.type === "narrative"),
+    productEvidenceText(state.retrieval)
+  );
+  if (numeric.findings.length) {
+    critic.passed = false;
+    critic.findings = [
+      ...critic.findings,
+      ...numeric.findings.map((f) => ({
+        severity: "fail" as const,
+        message: f.message,
+        relatedSourceIds: null,
+      })),
+    ];
+    blocks = [
+      ...blocks,
+      ...numeric.findings.map((f) => ({
+        id: uid("bfn"),
+        type: "flag" as const,
+        content: f.message,
+        isAi: true,
+        confidence: "abstain" as const,
+        flagged: true,
+        flagReason: "CONTENT-09 numeric lint",
       })),
     ];
   }
